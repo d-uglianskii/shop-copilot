@@ -24,7 +24,7 @@ git init
 git add .
 git commit -m "init"
 # Создай репо на github.com, затем:
-git remote add origin https://github.com/d-uglianskii/shop-copilot.git
+git remote add origin https://github.com/ВАШ_НИК/shop-copilot.git
 git push -u origin main
 ```
 

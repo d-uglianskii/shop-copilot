@@ -1,8 +1,6 @@
 import type { Product } from '@/entities/product'
 import type { Review } from '@/entities/review'
 
-const SERPAPI_KEY = import.meta.env.VITE_SERPAPI_KEY as string
-
 interface SerpShoppingResult {
   title?: string
   price?: string
@@ -24,14 +22,11 @@ interface ApiSearchResult {
 
 const AUTHOR_POOL = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ']
-
-// Источники, которые хотим видеть обязательно
-const CHINESE_SOURCES = ['aliexpress', 'temu', 'shein', 'dhgate', 'banggood', 'gearbest', 'wish']
+const CHINESE_SOURCES = ['aliexpress', 'temu', 'shein', 'dhgate', 'banggood', 'wish']
 
 function isChineseSource(source?: string): boolean {
   if (!source) return false
-  const s = source.toLowerCase()
-  return CHINESE_SOURCES.some((cs) => s.includes(cs))
+  return CHINESE_SOURCES.some((cs) => source.toLowerCase().includes(cs))
 }
 
 function mapItem(item: SerpShoppingResult, i: number): Product {
@@ -57,49 +52,34 @@ function mapItem(item: SerpShoppingResult, i: number): Product {
   }
 }
 
+// Все запросы идут через /serpapi — прокси (dev) или Vercel function (prod)
+// Ключ хранится только на сервере, фронтенд его не знает
 async function serpFetch(params: Record<string, string>): Promise<SerpShoppingResult[]> {
-  const qs = new URLSearchParams({ ...params, api_key: SERPAPI_KEY })
+  const qs = new URLSearchParams(params)
   const res = await fetch(`/serpapi/search.json?${qs}`)
-  if (!res.ok) throw new Error(`SerpAPI HTTP ${res.status}`)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string }
+    throw new Error(err.error ?? `Ошибка ${res.status}`)
+  }
   const data = await res.json() as { shopping_results?: SerpShoppingResult[] }
   return data.shopping_results ?? []
 }
 
 export async function searchProductsApi(query: string): Promise<ApiSearchResult> {
-  if (!SERPAPI_KEY) throw new Error('VITE_SERPAPI_KEY не задан в .env')
-
-  // Параллельно шлём 3 запроса:
-  // 1. Глобальный Google Shopping (Amazon, eBay, обычные магазины)
-  // 2. AliExpress напрямую через site:
-  // 3. Temu + другие китайские через site:
   const [globalItems, aliItems, temuItems] = await Promise.allSettled([
     serpFetch({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us' }),
-    serpFetch({
-      engine: 'google_shopping',
-      q: `${query} site:aliexpress.com`,
-      hl: 'en',
-      gl: 'us',
-    }),
-    serpFetch({
-      engine: 'google_shopping',
-      q: `${query} site:temu.com OR site:shein.com OR site:dhgate.com`,
-      hl: 'en',
-      gl: 'us',
-    }),
+    serpFetch({ engine: 'google_shopping', q: `${query} site:aliexpress.com`, hl: 'en', gl: 'us' }),
+    serpFetch({ engine: 'google_shopping', q: `${query} site:temu.com OR site:shein.com OR site:dhgate.com`, hl: 'en', gl: 'us' }),
   ])
 
   const global = globalItems.status === 'fulfilled' ? globalItems.value : []
-  const ali = aliItems.status === 'fulfilled' ? aliItems.value : []
-  const temu = temuItems.status === 'fulfilled' ? temuItems.value : []
+  const ali    = aliItems.status    === 'fulfilled' ? aliItems.value    : []
+  const temu   = temuItems.status   === 'fulfilled' ? temuItems.value   : []
 
-  // Разделяем global на китайские и обычные
   const globalChinese = global.filter((i) => isChineseSource(i.source))
-  const globalOther = global.filter((i) => !isChineseSource(i.source))
+  const globalOther   = global.filter((i) => !isChineseSource(i.source))
+  const chinesePool   = [...ali, ...temu, ...globalChinese]
 
-  // Собираем: сначала обычные (2 шт), потом китайские из всех источников
-  const chinesePool = [...ali, ...temu, ...globalChinese]
-
-  // Убираем дубли по title
   const seen = new Set<string>()
   const dedup = (arr: SerpShoppingResult[]) =>
     arr.filter((item) => {
@@ -111,18 +91,17 @@ export async function searchProductsApi(query: string): Promise<ApiSearchResult>
 
   const regular = dedup(globalOther).slice(0, 2)
   const chinese = dedup(chinesePool).slice(0, 4)
-
-  const merged = [...regular, ...chinese]
+  const merged  = [...regular, ...chinese]
 
   if (!merged.length) throw new Error('Товары не найдены. Попробуйте другой запрос.')
 
   // Помечаем лучшую цену
-  let minPrice = Infinity
-  let minIdx = 0
+  let minPrice = Infinity, minIdx = 0
   merged.forEach((item, i) => {
     const p = item.extracted_price ?? 0
     if (p > 0 && p < minPrice) { minPrice = p; minIdx = i }
   })
+
   const products = merged.map((item, i) => {
     const p = mapItem(item, i)
     if (i === minIdx) {
