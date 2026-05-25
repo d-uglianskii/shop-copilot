@@ -1,0 +1,32 @@
+.sidebar { }
+.group { margin-bottom: 20px; }
+.groupTitle { font-size: 14px; font-weight: 600; color: #111; margin-bottom: 10px; }
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #6b7280;
+  cursor: pointer;
+}
+.item input[type=checkbox] { accent-color: #5B4FCF; cursor: pointer; }
+.divider { height: 1px; background: #f3f4f6; margin: 4px 0 20px; }
+
+.rangeWrap { display: flex; flex-direction: column; gap: 6px; }
+.range { width: 100%; accent-color: #5B4FCF; }
+.rangeLabels { display: flex; justify-content: space-between; font-size: 12px; color: #9ca3af; }
+
+.resetBtn {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  color: #6b7280;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.resetBtn:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }

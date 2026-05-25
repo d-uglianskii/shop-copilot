@@ -1,0 +1,57 @@
+.page { min-height: 100vh; background: #fff; }
+
+.hero {
+  text-align: center;
+  padding: 80px 32px 56px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.headline {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  color: #0f0f0f;
+  margin-bottom: 20px;
+}
+@media (max-width: 768px) { .headline { font-size: 36px; } }
+@media (max-width: 480px) { .headline { font-size: 28px; } }
+
+.sub {
+  font-size: 18px;
+  color: #6b7280;
+  margin-bottom: 14px;
+  line-height: 1.65;
+}
+@media (max-width: 480px) { .sub { font-size: 16px; } }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #5B4FCF;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 36px;
+}
+
+.searchWrap {
+  max-width: 660px;
+  margin: 0 auto 28px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.categories {
+  padding: 0 32px 56px;
+  max-width: 1200px;
+  margin: 0 auto;
+}

@@ -1,0 +1,15 @@
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 9px;
+  background: #fff;
+  color: #6b7280;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.iconBtn:hover { background: #f9fafb; color: #374151; }
+.active { color: #e53e3e; border-color: #fca5a5; background: #fff5f5; }

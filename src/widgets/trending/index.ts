@@ -1,0 +1,1 @@
+export { TrendingRecommendations } from './TrendingRecommendations'
