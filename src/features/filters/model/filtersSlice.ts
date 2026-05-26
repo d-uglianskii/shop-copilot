@@ -1,8 +1,10 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 
 export type SourceKey =
-  | 'kaspi' | 'flip' | 'technodom' | 'sulpak' | 'mechta'
-  | 'arbuz' | 'small' | 'kz_market' | 'chocolife' | 'dns'
+  // Казахстанские
+  | 'flip' | 'technodom' | 'sulpak' | 'mechta' | 'arbuz'
+  | 'small' | 'dns' | 'olx_kz' | 'satu_kz' | 'leroymerlin_kz'
+  // Международные с доставкой в KZ
   | 'aliexpress' | 'temu' | 'shein' | 'amazon'
 
 interface FiltersState {
@@ -12,15 +14,15 @@ interface FiltersState {
   maxPrice: number
   minRating: number
   kazakhstanSeller: boolean
-  maxDeliveryDays: number | null  // null = без ограничений
+  maxDeliveryDays: number | null
 }
 
 const initialState: FiltersState = {
   freeShipping: false,
   inStock: false,
   sources: {
-    kaspi: true, flip: true, technodom: true, sulpak: true, mechta: true,
-    arbuz: true, small: true, kz_market: true, chocolife: true, dns: true,
+    flip: true, technodom: true, sulpak: true, mechta: true, arbuz: true,
+    small: true, dns: true, olx_kz: true, satu_kz: true, leroymerlin_kz: true,
     aliexpress: true, temu: true, shein: true, amazon: true,
   },
   maxPrice: 500000,
@@ -39,9 +41,9 @@ const filtersSlice = createSlice({
     toggleSource(state, action: PayloadAction<SourceKey>) {
       state.sources[action.payload] = !state.sources[action.payload]
     },
-    setMaxPrice(state, action: PayloadAction<number>)            { state.maxPrice         = action.payload },
-    setMinRating(state, action: PayloadAction<number>)           { state.minRating        = action.payload },
-    setMaxDeliveryDays(state, action: PayloadAction<number|null>){ state.maxDeliveryDays  = action.payload },
+    setMaxPrice(state, action: PayloadAction<number>)             { state.maxPrice        = action.payload },
+    setMinRating(state, action: PayloadAction<number>)            { state.minRating       = action.payload },
+    setMaxDeliveryDays(state, action: PayloadAction<number|null>) { state.maxDeliveryDays = action.payload },
     resetFilters: () => initialState,
   },
 })

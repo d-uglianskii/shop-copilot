@@ -4,21 +4,21 @@ import type { SourceKey } from '@/features/filters'
 import styles from './FiltersSidebar.module.css'
 
 const SOURCE_LABELS: Record<SourceKey, string> = {
-  kaspi: 'Kaspi.kz', flip: 'Flip.kz', technodom: 'Technodom',
-  sulpak: 'Sulpak.kz', mechta: 'Mechta.kz', arbuz: 'Arbuz.kz',
-  small: 'Small.kz', kz_market: 'Market.kz', chocolife: 'Chocolife.me',
-  dns: 'DNS Казахстан', aliexpress: 'AliExpress', temu: 'Temu',
-  shein: 'Shein', amazon: 'Amazon',
+  flip: 'Flip.kz', technodom: 'Technodom', sulpak: 'Sulpak.kz',
+  mechta: 'Mechta.kz', arbuz: 'Arbuz.kz', small: 'Small.kz',
+  dns: 'DNS Казахстан', olx_kz: 'OLX.kz', satu_kz: 'Satu.kz',
+  leroymerlin_kz: 'Leroy Merlin KZ',
+  aliexpress: 'AliExpress', temu: 'Temu', shein: 'Shein', amazon: 'Amazon',
 }
 
-const KZ_SOURCES:     SourceKey[] = ['kaspi','flip','technodom','sulpak','mechta','arbuz','small','kz_market','chocolife','dns']
+const KZ_SOURCES:     SourceKey[] = ['flip','technodom','sulpak','mechta','arbuz','small','dns','olx_kz','satu_kz','leroymerlin_kz']
 const GLOBAL_SOURCES: SourceKey[] = ['aliexpress','temu','shein','amazon']
 
 const DELIVERY_OPTIONS = [
-  { label: '⚡ Сегодня / 1 день',  value: 1 },
-  { label: '📍 До 3 дней',         value: 3 },
-  { label: '📦 До 7 дней',         value: 7 },
-  { label: '🚚 До 14 дней',        value: 14 },
+  { label: '⚡ Сегодня / 1 день', value: 1 },
+  { label: '📍 До 3 дней',        value: 3 },
+  { label: '📦 До 7 дней',        value: 7 },
+  { label: '🚚 До 14 дней',       value: 14 },
 ]
 
 export function FiltersSidebar() {
@@ -30,24 +30,21 @@ export function FiltersSidebar() {
 
   return (
     <aside className={styles.sidebar}>
-
       <div className={styles.group}>
         <h4 className={styles.groupTitle}>Срок доставки в Астану</h4>
         {DELIVERY_OPTIONS.map(opt => (
           <label className={styles.item} key={opt.value}>
-            <input
-              type="radio"
-              name="deliveryDays"
+            <input type="radio" name="deliveryDays"
               checked={f.maxDeliveryDays === opt.value}
               onChange={() => dispatch(filtersActions.setMaxDeliveryDays(
                 f.maxDeliveryDays === opt.value ? null : opt.value
-              ))}
-            />
+              ))} />
             {opt.label}
           </label>
         ))}
         {f.maxDeliveryDays !== null && (
-          <button className={styles.clearDelivery} onClick={() => dispatch(filtersActions.setMaxDeliveryDays(null))}>
+          <button className={styles.clearDelivery}
+            onClick={() => dispatch(filtersActions.setMaxDeliveryDays(null))}>
             Сбросить срок
           </button>
         )}
@@ -57,7 +54,8 @@ export function FiltersSidebar() {
 
       <div className={styles.group}>
         <label className={styles.item}>
-          <input type="checkbox" checked={f.inStock} onChange={() => dispatch(filtersActions.toggleInStock())} />
+          <input type="checkbox" checked={f.inStock}
+            onChange={() => dispatch(filtersActions.toggleInStock())} />
           В наличии
         </label>
       </div>
@@ -121,7 +119,8 @@ export function FiltersSidebar() {
         <h4 className={styles.groupTitle}>Рейтинг</h4>
         {[4, 3].map(stars => (
           <label className={styles.item} key={stars}>
-            <input type="radio" name="minRating" checked={f.minRating === stars}
+            <input type="radio" name="minRating"
+              checked={f.minRating === stars}
               onChange={() => dispatch(filtersActions.setMinRating(f.minRating === stars ? 0 : stars))} />
             {'★'.repeat(stars)} и выше
           </label>

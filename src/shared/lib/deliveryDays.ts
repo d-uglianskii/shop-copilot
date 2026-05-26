@@ -1,27 +1,24 @@
 import type { SourceKey } from '@/features/filters'
 
-// Реалистичные сроки доставки в Астану для каждого маркетплейса
 const DELIVERY_MAP: Record<SourceKey, number> = {
-  // KZ — быстро
-  kaspi:      1,
-  flip:       1,
-  technodom:  1,
-  sulpak:     1,
-  mechta:     1,
-  arbuz:      1,
-  small:      2,
-  kz_market:  2,
-  chocolife:  1,
-  dns:        2,
-  // Международные — дольше
-  aliexpress: 14,
-  temu:       10,
-  shein:      12,
-  amazon:     7,
+  flip:           1,
+  technodom:      1,
+  sulpak:         1,
+  mechta:         1,
+  arbuz:          1,
+  small:          2,
+  dns:            2,
+  olx_kz:         3,
+  satu_kz:        2,
+  leroymerlin_kz: 2,
+  aliexpress:     14,
+  temu:           10,
+  shein:          12,
+  amazon:         7,
 }
 
 export function getDeliveryDays(sourceKey: SourceKey): number {
-  return DELIVERY_MAP[sourceKey]
+  return DELIVERY_MAP[sourceKey] ?? 7
 }
 
 export function formatDelivery(days: number | null): string {
