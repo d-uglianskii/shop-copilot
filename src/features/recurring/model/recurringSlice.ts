@@ -21,8 +21,11 @@ const FREQ_DAYS: Record<Frequency, number> = {
   weekly: 7, biweekly: 14, monthly: 30, quarterly: 90,
 }
 
-const FREQ_LABELS: Record<Frequency, string> = {
-  weekly: 'Каждую неделю', biweekly: 'Раз в 2 недели', monthly: 'Раз в месяц', quarterly: 'Раз в 3 месяца',
+export const FREQ_LABELS: Record<Frequency, string> = {
+  weekly: 'Каждую неделю',
+  biweekly: 'Раз в 2 недели',
+  monthly: 'Раз в месяц',
+  quarterly: 'Раз в 3 месяца',
 }
 
 function calcNextDue(frequency: Frequency, lastBought: number | null): number {
@@ -40,13 +43,9 @@ function saveItems(items: RecurringItem[]) {
   localStorage.setItem('sc_recurring', JSON.stringify(items))
 }
 
-const initialState: RecurringState = {
-  items: loadItems(),
-}
-
 const recurringSlice = createSlice({
   name: 'recurring',
-  initialState,
+  initialState: { items: loadItems() } as RecurringState,
   reducers: {
     addItem(state, action: PayloadAction<Omit<RecurringItem, 'id' | 'lastBought' | 'nextDue'>>) {
       const item: RecurringItem = {
@@ -63,8 +62,8 @@ const recurringSlice = createSlice({
       if (item) {
         item.lastBought = Date.now()
         item.nextDue = calcNextDue(item.frequency, item.lastBought)
+        saveItems(state.items) // ← был пропущен
       }
-      saveItems(state.items)
     },
     removeItem(state, action: PayloadAction<string>) {
       state.items = state.items.filter(i => i.id !== action.payload)
@@ -75,12 +74,11 @@ const recurringSlice = createSlice({
       if (item) {
         item.frequency = action.payload.frequency
         item.nextDue = calcNextDue(action.payload.frequency, item.lastBought)
+        saveItems(state.items)
       }
-      saveItems(state.items)
     },
   },
 })
 
 export const recurringActions = recurringSlice.actions
-export { FREQ_LABELS, FREQ_DAYS }
 export default recurringSlice.reducer
