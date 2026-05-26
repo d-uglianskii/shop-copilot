@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/serpapi/(.*)", "destination": "/api/serpapi?$1" }
+    { "source": "/serpapi/:path*", "destination": "/api/serpapi" }
   ]
 }
