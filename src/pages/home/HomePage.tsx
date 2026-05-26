@@ -9,11 +9,12 @@ import { fetchProducts } from '@/features/product-search'
 import styles from './HomePage.module.css'
 
 const QUICK_CHIPS = [
-  'водонепроницаемая куртка для горных походов',
-  'белые кроссовки для ежедневной носки',
-  'кресло для офиса при болях в спине',
-  'рюкзак для ручной клади в самолёт',
-  'беспроводные наушники с шумоподавлением',
+  'кроссовки Nike мужские',
+  'айфон 15 про макс',
+  'робот пылесос недорогой',
+  'зимняя куртка женская',
+  'наушники беспроводные',
+  'детские игрушки Lego',
 ]
 
 export function HomePage() {
@@ -35,7 +36,7 @@ export function HomePage() {
           </h1>
           <p className={styles.sub}>
             Опишите что вам нужно — AI найдёт лучшие варианты<br />
-            с разных маркетплейсов, магазинов и проверенных отзывов
+            на Kaspi.kz, AliExpress, Temu и других площадках
           </p>
           <div className={styles.badge}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#5B4FCF">

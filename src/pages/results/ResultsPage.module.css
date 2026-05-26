@@ -75,3 +75,24 @@
 
 .products { display: flex; flex-direction: column; gap: 16px; }
 .aside { }
+
+.sidebarWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.applyBtn {
+  width: 100%;
+  padding: 11px;
+  background: #5B4FCF;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+.applyBtn:hover { background: #4a3fb8; }

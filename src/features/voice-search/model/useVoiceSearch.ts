@@ -1,90 +1,177 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 
 interface SpeechRecognitionAPI extends EventTarget {
   lang: string
   interimResults: boolean
   continuous: boolean
+  maxAlternatives: number
   start(): void
+  stop(): void
   abort(): void
-  onstart: ((e: Event) => void) | null
-  onresult: ((e: SpeechRecognitionEvent) => void) | null
-  onerror: ((e: SpeechRecognitionErrorEvent) => void) | null
-  onend: ((e: Event) => void) | null
+  onstart:   ((e: Event) => void) | null
+  onend:     ((e: Event) => void) | null
+  onresult:  ((e: SpeechRecognitionEvent) => void) | null
+  onerror:   ((e: SpeechRecognitionErrorEvent) => void) | null
+  onnomatch: ((e: Event) => void) | null
 }
 
-interface SpeechRecognitionConstructor {
+interface SpeechRecognitionCtor {
   new (): SpeechRecognitionAPI
 }
 
 declare global {
   interface Window {
-    SpeechRecognition?: SpeechRecognitionConstructor
-    webkitSpeechRecognition?: SpeechRecognitionConstructor
+    SpeechRecognition?:       SpeechRecognitionCtor
+    webkitSpeechRecognition?: SpeechRecognitionCtor
   }
 }
 
+export type VoiceStatus = 'idle' | 'listening' | 'processing' | 'error'
+
 interface UseVoiceSearchOptions {
   onResult: (transcript: string) => void
-  onError?: (error: string) => void
+  onError?: (msg: string) => void
 }
 
 export function useVoiceSearch({ onResult, onError }: UseVoiceSearchOptions) {
-  const [isListening, setIsListening] = useState(false)
-  const [interimTranscript, setInterimTranscript] = useState('')
-  const recognitionRef = useRef<SpeechRecognitionAPI | null>(null)
+  const [status, setStatus]             = useState<VoiceStatus>('idle')
+  const [interim, setInterim]           = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+  const recRef = useRef<SpeechRecognitionAPI | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const isSupported =
-    typeof window !== 'undefined' &&
-    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+  // Определяем поддержку один раз
+  const Ctor: SpeechRecognitionCtor | undefined =
+    typeof window !== 'undefined'
+      ? (window.SpeechRecognition ?? window.webkitSpeechRecognition)
+      : undefined
+
+  const isSupported = !!Ctor
+
+  // Cleanup при размонтировании
+  useEffect(() => {
+    return () => {
+      timeoutRef.current && clearTimeout(timeoutRef.current)
+      try { recRef.current?.abort() } catch { /* ignore */ }
+    }
+  }, [])
+
+  const stop = useCallback(() => {
+    timeoutRef.current && clearTimeout(timeoutRef.current)
+    try { recRef.current?.stop() } catch { /* ignore */ }
+    recRef.current = null
+    setStatus('idle')
+    setInterim('')
+  }, [])
 
   const start = useCallback(() => {
-    if (!isSupported) {
-      onError?.('Голосовой ввод не поддерживается в этом браузере. Используйте Chrome.')
+    if (!Ctor) {
+      const msg = 'Голосовой ввод не поддерживается в этом браузере'
+      setErrorMessage(msg)
+      setStatus('error')
+      onError?.(msg)
       return
     }
 
-    const API = (window.SpeechRecognition ?? window.webkitSpeechRecognition)!
-    const recognition = new API()
-    recognition.lang = 'ru-RU'
-    recognition.interimResults = true
-    recognition.continuous = false
+    // Уже слушаем — стоп
+    if (status === 'listening') { stop(); return }
 
-    recognition.onstart = () => setIsListening(true)
+    setErrorMessage('')
+    setInterim('')
 
-    recognition.onresult = (e: SpeechRecognitionEvent) => {
-      let interim = ''
-      let final = ''
+    let rec: SpeechRecognitionAPI
+    try {
+      rec = new Ctor()
+    } catch (e) {
+      const msg = 'Не удалось инициализировать микрофон'
+      setErrorMessage(msg)
+      setStatus('error')
+      onError?.(msg)
+      return
+    }
+
+    rec.lang            = 'ru-RU'
+    rec.interimResults  = true
+    rec.continuous      = false
+    rec.maxAlternatives = 1
+
+    rec.onstart = () => {
+      setStatus('listening')
+      // Авто-стоп через 10 сек если молчание
+      timeoutRef.current = setTimeout(() => {
+        try { rec.stop() } catch { /* ignore */ }
+      }, 10000)
+    }
+
+    rec.onresult = (e: SpeechRecognitionEvent) => {
+      let interimText = ''
+      let finalText   = ''
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) final += e.results[i][0].transcript
-        else interim += e.results[i][0].transcript
+        const t = e.results[i][0].transcript
+        if (e.results[i].isFinal) finalText += t
+        else interimText += t
       }
-      setInterimTranscript(interim || final)
-      if (final) {
-        onResult(final.trim())
-        setInterimTranscript('')
+      setInterim(interimText || finalText)
+      if (finalText.trim()) {
+        timeoutRef.current && clearTimeout(timeoutRef.current)
+        setStatus('processing')
+        setInterim('')
+        try { rec.stop() } catch { /* ignore */ }
+        onResult(finalText.trim())
       }
     }
 
-    recognition.onerror = (e: SpeechRecognitionErrorEvent) => {
-      setIsListening(false)
-      setInterimTranscript('')
-      if (e.error !== 'aborted') onError?.(e.error)
+    rec.onnomatch = () => {
+      setStatus('error')
+      setErrorMessage('Не удалось распознать речь. Попробуйте ещё раз.')
     }
 
-    recognition.onend = () => {
-      setIsListening(false)
-      setInterimTranscript('')
+    rec.onerror = (e: SpeechRecognitionErrorEvent) => {
+      timeoutRef.current && clearTimeout(timeoutRef.current)
+
+      // 'aborted' — это мы сами остановили, не ошибка
+      if (e.error === 'aborted') { setStatus('idle'); return }
+
+      const messages: Record<string, string> = {
+        'not-allowed':       'Нет доступа к микрофону. Разрешите доступ в настройках браузера.',
+        'no-speech':         'Речь не обнаружена. Говорите громче или ближе к микрофону.',
+        'network':           'Ошибка сети. Проверьте подключение к интернету.',
+        'audio-capture':     'Микрофон не найден или занят другим приложением.',
+        'service-not-allowed': 'Сервис распознавания речи недоступен.',
+      }
+      const msg = messages[e.error] ?? `Ошибка: ${e.error}`
+      setErrorMessage(msg)
+      setStatus('error')
+      onError?.(msg)
     }
 
-    recognitionRef.current = recognition
-    recognition.start()
-  }, [isSupported, onResult, onError])
+    rec.onend = () => {
+      timeoutRef.current && clearTimeout(timeoutRef.current)
+      // Не сбрасываем в idle если processing (результат уже получен)
+      setStatus((prev) => prev === 'processing' ? 'idle' : 'idle')
+      setInterim('')
+      recRef.current = null
+    }
 
-  const stop = useCallback(() => {
-    recognitionRef.current?.abort()
-    setIsListening(false)
-    setInterimTranscript('')
-  }, [])
+    recRef.current = rec
+    try {
+      rec.start()
+    } catch (e) {
+      const msg = 'Не удалось запустить микрофон'
+      setErrorMessage(msg)
+      setStatus('error')
+      onError?.(msg)
+      recRef.current = null
+    }
+  }, [Ctor, status, stop, onResult, onError])
 
-  return { isListening, interimTranscript, isSupported, start, stop }
+  return {
+    status,
+    interim,
+    errorMessage,
+    isSupported,
+    isListening: status === 'listening',
+    start,
+    stop,
+  }
 }

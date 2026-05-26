@@ -1,0 +1,183 @@
+.page { min-height: 100vh; background: #fafafa; }
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Empty state */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+  gap: 12px;
+  padding: 32px;
+}
+.emptyIcon { font-size: 56px; margin-bottom: 8px; }
+.empty h2 { font-size: 22px; font-weight: 700; }
+.empty p  { font-size: 15px; color: #6b7280; }
+.loginBtn {
+  margin-top: 8px;
+  background: #5B4FCF;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 28px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.loginBtn:hover { background: #4a3fb8; }
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  border: 1px solid #f0f0f0;
+}
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5B4FCF, #7c6fe0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.name   { font-size: 20px; font-weight: 700; color: #111; }
+.email  { font-size: 14px; color: #6b7280; margin-top: 2px; }
+.since  { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+.logoutBtn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #6b7280;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.logoutBtn:hover { background: #fff5f5; border-color: #fca5a5; color: #dc2626; }
+
+/* Stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.stat {
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+}
+.statNum   { display: block; font-size: 26px; font-weight: 800; color: #5B4FCF; }
+.statLabel { font-size: 12px; color: #9ca3af; margin-top: 2px; display: block; }
+
+/* History */
+.section {
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 16px;
+  padding: 24px;
+}
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.sectionTitle { font-size: 17px; font-weight: 700; color: #111; }
+.clearBtn {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.clearBtn:hover { color: #dc2626; }
+
+.historyEmpty { text-align: center; padding: 32px 0; color: #9ca3af; }
+.historyEmpty p { font-size: 14px; margin-bottom: 12px; }
+.searchBtn {
+  background: #5B4FCF;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.historyList { display: flex; flex-direction: column; gap: 2px; }
+.historyItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border-radius: 10px;
+  transition: background 0.1s;
+}
+.historyItem:hover { background: #f9fafb; }
+.historyIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+.historyBody { flex: 1; min-width: 0; }
+.historyQuery {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #111;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.historyMeta { font-size: 12px; color: #9ca3af; margin-top: 2px; display: block; }
+
+.historyActions { display: flex; gap: 4px; flex-shrink: 0; }
+.repeatBtn, .deleteBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #9ca3af;
+  padding: 6px;
+  border-radius: 6px;
+  display: flex;
+  transition: all 0.15s;
+}
+.repeatBtn:hover { color: #5B4FCF; background: #ede9fe; }
+.deleteBtn:hover { color: #dc2626; background: #fff5f5; }

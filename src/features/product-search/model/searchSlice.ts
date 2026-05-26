@@ -2,6 +2,8 @@ import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit'
 import type { Product } from '@/entities/product'
 import type { Review } from '@/entities/review'
 import { searchProductsApi } from '../api/searchApi'
+import { authActions } from '@/features/auth'
+import type { RootState } from '@/app/providers/store'
 
 export type SearchStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
 
@@ -25,30 +27,28 @@ const initialState: SearchState = {
 
 export const fetchProducts = createAsyncThunk(
   'search/fetchProducts',
-  async (query: string, { rejectWithValue, dispatch }) => {
-    const steps = [
-      'Анализирую запрос...',
-      'Ищу товары на Wildberries и Ozon...',
-      'Проверяю Amazon, AliExpress...',
-      'Сравниваю цены и отзывы...',
-      'Формирую рекомендации...',
-    ]
-
+  async (query: string, { rejectWithValue, dispatch, getState }) => {
+    const steps = ['Ищем на Kaspi.kz...', 'Проверяем AliExpress и Temu...', 'Сравниваем цены...']
     let i = 0
     const timer = setInterval(() => {
-      if (i < steps.length) {
-        dispatch(setLoadingStep(steps[i++]))
-      }
-    }, 900)
+      if (i < steps.length) dispatch(setLoadingStep(steps[i++]))
+    }, 800)
 
     try {
-      const result = await searchProductsApi(query)
+      const state = getState() as RootState
+      const result = await searchProductsApi(query, state.filters)
       clearInterval(timer)
+
+      // Записываем в историю если залогинен
+      dispatch(authActions.addToHistory({
+        query,
+        resultsCount: result.products.length,
+      }))
+
       return result
     } catch (err: unknown) {
       clearInterval(timer)
-      const message = err instanceof Error ? err.message : 'Неизвестная ошибка'
-      return rejectWithValue(message)
+      return rejectWithValue(err instanceof Error ? err.message : 'Неизвестная ошибка')
     }
   }
 )
@@ -57,38 +57,25 @@ const searchSlice = createSlice({
   name: 'search',
   initialState,
   reducers: {
-    setQuery(state, action: PayloadAction<string>) {
-      state.query = action.payload
-    },
-    setLoadingStep(state, action: PayloadAction<string>) {
-      state.loadingStep = action.payload
-    },
+    setQuery(state, action: PayloadAction<string>)      { state.query       = action.payload },
+    setLoadingStep(state, action: PayloadAction<string>){ state.loadingStep = action.payload },
     clearResults(state) {
-      state.products = []
-      state.reviews = []
-      state.status = 'idle'
-      state.error = null
+      state.products = []; state.reviews = []; state.status = 'idle'; state.error = null
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProducts.pending, (state, action) => {
-        state.status = 'loading'
-        state.error = null
-        state.query = action.meta.arg
-        state.products = []
-        state.reviews = []
+      .addCase(fetchProducts.pending,   (state, action) => {
+        state.status = 'loading'; state.error = null
+        state.query  = action.meta.arg; state.products = []; state.reviews = []
       })
       .addCase(fetchProducts.fulfilled, (state, action) => {
         state.status = 'succeeded'
-        state.products = action.payload.products
-        state.reviews = action.payload.reviews
+        state.products = action.payload.products; state.reviews = action.payload.reviews
         state.loadingStep = ''
       })
-      .addCase(fetchProducts.rejected, (state, action) => {
-        state.status = 'failed'
-        state.error = action.payload as string
-        state.loadingStep = ''
+      .addCase(fetchProducts.rejected,  (state, action) => {
+        state.status = 'failed'; state.error = action.payload as string; state.loadingStep = ''
       })
   },
 })

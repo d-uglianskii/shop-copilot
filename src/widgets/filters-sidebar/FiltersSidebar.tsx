@@ -1,26 +1,40 @@
 import { useAppDispatch, useAppSelector } from '@/app/providers/hooks'
 import { filtersActions } from '@/features/filters'
+import type { SourceKey } from '@/features/filters'
 import styles from './FiltersSidebar.module.css'
+
+const SOURCE_LABELS: Record<SourceKey, string> = {
+  kaspi:      'Kaspi.kz',
+  aliexpress: 'AliExpress',
+  temu:       'Temu',
+  amazon:     'Amazon',
+  shein:      'Shein',
+  official:   'Официальные сайты',
+}
 
 export function FiltersSidebar() {
   const dispatch = useAppDispatch()
-  const filters = useAppSelector((s) => s.filters)
+  const f = useAppSelector((s) => s.filters)
 
   return (
     <aside className={styles.sidebar} aria-label="Фильтры">
+
       <div className={styles.group}>
         <h4 className={styles.groupTitle}>Доставка</h4>
         <label className={styles.item}>
-          <input type="checkbox" checked={filters.delivery1Day} onChange={() => dispatch(filtersActions.toggleDelivery1Day())} />
-          Доставка за 1 день
-        </label>
-        <label className={styles.item}>
-          <input type="checkbox" checked={filters.freeShipping} onChange={() => dispatch(filtersActions.toggleFreeShipping())} />
+          <input type="checkbox" checked={f.freeShipping}
+            onChange={() => dispatch(filtersActions.toggleFreeShipping())} />
           Бесплатная доставка
         </label>
         <label className={styles.item}>
-          <input type="checkbox" checked={filters.inStock} onChange={() => dispatch(filtersActions.toggleInStock())} />
+          <input type="checkbox" checked={f.inStock}
+            onChange={() => dispatch(filtersActions.toggleInStock())} />
           В наличии
+        </label>
+        <label className={styles.item}>
+          <input type="checkbox" checked={f.kazakhstanSeller}
+            onChange={() => dispatch(filtersActions.toggleKazakhstanSeller())} />
+          Продавец из Казахстана
         </label>
       </div>
 
@@ -28,10 +42,11 @@ export function FiltersSidebar() {
 
       <div className={styles.group}>
         <h4 className={styles.groupTitle}>Источники</h4>
-        {(Object.entries(filters.sources) as [keyof typeof filters.sources, boolean][]).map(([key, val]) => (
+        {(Object.keys(f.sources) as SourceKey[]).map((key) => (
           <label className={styles.item} key={key}>
-            <input type="checkbox" checked={val} onChange={() => dispatch(filtersActions.toggleSource(key))} />
-            {{ wildberries: 'Wildberries', ozon: 'Ozon', amazon: 'Amazon', aliexpress: 'AliExpress', official: 'Официальные сайты' }[key]}
+            <input type="checkbox" checked={f.sources[key]}
+              onChange={() => dispatch(filtersActions.toggleSource(key))} />
+            {SOURCE_LABELS[key]}
           </label>
         ))}
       </div>
@@ -39,20 +54,20 @@ export function FiltersSidebar() {
       <div className={styles.divider} />
 
       <div className={styles.group}>
-        <h4 className={styles.groupTitle}>Ценовой диапазон</h4>
+        <h4 className={styles.groupTitle}>Цена, ₸</h4>
         <div className={styles.rangeWrap}>
           <input
             type="range"
             min={0}
-            max={100000}
-            step={1000}
-            value={filters.maxPrice}
+            max={500000}
+            step={5000}
+            value={f.maxPrice}
             onChange={(e) => dispatch(filtersActions.setMaxPrice(Number(e.target.value)))}
             className={styles.range}
           />
           <div className={styles.rangeLabels}>
-            <span>₽0</span>
-            <span>₽{filters.maxPrice.toLocaleString('ru-RU')}</span>
+            <span>₸0</span>
+            <span>₸{f.maxPrice.toLocaleString('ru-KZ')}</span>
           </div>
         </div>
       </div>
@@ -60,19 +75,18 @@ export function FiltersSidebar() {
       <div className={styles.divider} />
 
       <div className={styles.group}>
-        <h4 className={styles.groupTitle}>Другие фильтры</h4>
-        <label className={styles.item}>
-          <input type="checkbox" checked={filters.minRating >= 4} onChange={() => dispatch(filtersActions.setMinRating(filters.minRating >= 4 ? 0 : 4))} />
-          4+ звезды
-        </label>
-        <label className={styles.item}>
-          <input type="checkbox" checked={filters.ecoFriendly} onChange={() => dispatch(filtersActions.toggleEcoFriendly())} />
-          Экологичный
-        </label>
-        <label className={styles.item}>
-          <input type="checkbox" checked={filters.russianSeller} onChange={() => dispatch(filtersActions.toggleRussianSeller())} />
-          Продавец из РФ
-        </label>
+        <h4 className={styles.groupTitle}>Рейтинг</h4>
+        {[4, 3].map((stars) => (
+          <label className={styles.item} key={stars}>
+            <input
+              type="radio"
+              name="minRating"
+              checked={f.minRating === stars}
+              onChange={() => dispatch(filtersActions.setMinRating(f.minRating === stars ? 0 : stars))}
+            />
+            {'★'.repeat(stars)} и выше
+          </label>
+        ))}
       </div>
 
       <div className={styles.divider} />

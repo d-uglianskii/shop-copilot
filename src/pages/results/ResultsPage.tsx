@@ -14,13 +14,18 @@ export function ResultsPage() {
   const [searchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const dispatch = useAppDispatch()
-  const { products, reviews, status, error, loadingStep, query: currentQuery } = useAppSelector((s) => s.search)
+  const { products, reviews, status, error, loadingStep, query: currentQuery } =
+    useAppSelector((s) => s.search)
 
   useEffect(() => {
     if (query && query !== currentQuery) {
       dispatch(fetchProducts(query))
     }
   }, [query, currentQuery, dispatch])
+
+  const handleApplyFilters = () => {
+    if (query) dispatch(fetchProducts(query))
+  }
 
   return (
     <div className={styles.page}>
@@ -35,7 +40,7 @@ export function ResultsPage() {
       {status === 'loading' && (
         <div className={styles.loading} role="status" aria-live="polite">
           <Spinner size="lg" />
-          <p className={styles.loadingText}>AI ищет товары для вас...</p>
+          <p className={styles.loadingText}>Ищем товары для вас...</p>
           {loadingStep && <p className={styles.loadingStep}>{loadingStep}</p>}
         </div>
       )}
@@ -50,29 +55,33 @@ export function ResultsPage() {
         </div>
       )}
 
-      {status === 'succeeded' && (
+      {(status === 'succeeded' || status === 'idle') && (
         <div className={styles.body}>
-          <FiltersSidebar />
+          <div className={styles.sidebarWrap}>
+            <FiltersSidebar />
+            <button className={styles.applyBtn} onClick={handleApplyFilters}>
+              Применить фильтры
+            </button>
+          </div>
 
           <main className={styles.main}>
-            <div className={styles.mainHeader}>
-              <div>
-                <h2 className={styles.mainTitle}>Лучшие находки для вас</h2>
-                <p className={styles.mainSub}>AI подобрал {products.length} результата по: «{query}»</p>
-              </div>
-              <button className={styles.sortBtn}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>
-                </svg>
-                Сортировка
-              </button>
-            </div>
-
-            <div className={styles.products}>
-              {products.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+            {status === 'succeeded' && (
+              <>
+                <div className={styles.mainHeader}>
+                  <div>
+                    <h2 className={styles.mainTitle}>Лучшие находки для вас</h2>
+                    <p className={styles.mainSub}>
+                      Найдено {products.length} товара по: «{query}»
+                    </p>
+                  </div>
+                </div>
+                <div className={styles.products}>
+                  {products.map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))}
+                </div>
+              </>
+            )}
           </main>
 
           <aside className={styles.aside}>

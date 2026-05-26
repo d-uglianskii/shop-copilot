@@ -10,9 +10,10 @@
   gap: 10px;
   background: #fff;
   box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
-.box:focus-within, .listening { border-color: #5B4FCF !important; }
+.box:focus-within { border-color: #5B4FCF; box-shadow: 0 2px 16px rgba(91,79,207,0.12); }
+.active { border-color: #e53e3e !important; box-shadow: 0 2px 16px rgba(229,62,62,0.12) !important; }
 
 .searchIcon { color: #9ca3af; flex-shrink: 0; }
 
@@ -24,25 +25,66 @@
   background: transparent;
   color: #111;
   font-family: inherit;
+  min-width: 0;
 }
 .input::placeholder { color: #9ca3af; }
+.input[readonly]    { color: #374151; }
 
 .micBtn {
   background: none;
   border: none;
   cursor: pointer;
   color: #9ca3af;
-  padding: 2px;
+  padding: 4px;
   display: flex;
-  transition: color 0.2s;
+  transition: color 0.15s, transform 0.15s;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+.micBtn:hover    { color: #5B4FCF; }
+.micActive       { color: #e53e3e !important; }
+.micActive:hover { color: #c53030 !important; }
+
+/* Listening indicator */
+.listeningHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #e53e3e;
+  margin-top: 8px;
+  padding: 0 4px;
+}
+.listeningHint em { font-style: normal; color: #374151; }
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e53e3e;
+  animation: blink 1s ease-in-out infinite;
   flex-shrink: 0;
 }
-.micBtn:hover { color: #5B4FCF; }
-.micActive { color: #e53e3e !important; animation: pulse 1s ease-in-out infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
 
+/* Error */
+.voiceError {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  color: #dc2626;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #fff5f5;
+  border-radius: 8px;
+  border: 1px solid #fca5a5;
+  line-height: 1.4;
+}
+
+/* Hint */
 .hint {
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
   color: #9ca3af;
   margin-top: 10px;
 }
@@ -54,5 +96,3 @@
   background: #f9fafb;
   font-family: inherit;
 }
-
-@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }

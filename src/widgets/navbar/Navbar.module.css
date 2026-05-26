@@ -42,3 +42,21 @@
   transition: all 0.15s;
 }
 .iconBtn:hover { background: #f3f4f6; color: #111; }
+
+.avatarBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5B4FCF, #7c6fe0);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: transform 0.15s;
+}
+.avatarBtn:hover { transform: scale(1.08); }
