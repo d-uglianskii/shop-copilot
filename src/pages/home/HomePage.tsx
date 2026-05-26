@@ -2,7 +2,7 @@ import { Navbar } from '@/widgets/navbar'
 import { SearchBar } from '@/widgets/search-bar'
 import { CategoryGrid } from '@/widgets/category-grid'
 import { Chip } from '@/shared/ui/chip'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@/app/providers/hooks'
 import { fetchProducts } from '@/features/product-search'
 import styles from './HomePage.module.css'
@@ -43,11 +43,9 @@ export function HomePage() {
             </svg>
             ShopCopilot
           </div>
-
           <div className={styles.searchWrap}>
             <SearchBar />
           </div>
-
           <div className={styles.chips}>
             {QUICK_CHIPS.map((chip) => (
               <Chip key={chip} label={chip} onClick={() => handleChip(chip)} />
@@ -58,19 +56,6 @@ export function HomePage() {
         <section className={styles.categories}>
           <CategoryGrid />
         </section>
-
-        {/* Ссылка на страницу рекомендаций */}
-        <div className={styles.trendingLink}>
-          <Link to="/trending" className={styles.trendingCard}>
-            <div>
-              <h3 className={styles.trendingTitle}>Популярные рекомендации</h3>
-              <p className={styles.trendingSub}>Проверенный опыт реальных покупателей</p>
-            </div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B4FCF" strokeWidth="2">
-              <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-          </Link>
-        </div>
       </main>
     </div>
   )

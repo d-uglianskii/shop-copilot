@@ -11,7 +11,6 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <article className={styles.card}>
-      {/* Единственное фото — только если есть и не битое */}
       <ImgWithFallback src={product.image} alt={product.name} />
 
       <div className={styles.body}>
@@ -27,23 +26,25 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <h3 className={styles.name}>{product.name}</h3>
 
-        {product.why.length > 0 && (
+        {/* why — только первые два пункта, без "Соответствует запросу" */}
+        {product.why.filter(r => !r.includes('запросу')).length > 0 && (
           <ul className={styles.why}>
-            {product.why.map((reason, i) => (
-              <li key={i} className={styles.whyItem}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#16a34a" className={styles.checkIcon}>
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                  <polyline points="22 4 12 14.01 9 11.01"/>
-                </svg>
-                {reason}
-              </li>
-            ))}
+            {product.why
+              .filter(r => !r.includes('запросу'))
+              .map((reason, i) => (
+                <li key={i} className={styles.whyItem}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#16a34a" className={styles.checkIcon}>
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                  </svg>
+                  {reason}
+                </li>
+              ))}
           </ul>
         )}
 
         {product.prices.length > 0 && (
           <div className={styles.pricesBlock}>
-            <p className={styles.pricesLabel}>Сравнение цен</p>
             {product.prices.map((p) => (
               <div key={p.store} className={styles.priceRow}>
                 <span className={styles.storeName}>{p.store}</span>
@@ -86,10 +87,8 @@ export function ProductCard({ product }: ProductCardProps) {
   )
 }
 
-// Компонент с умной обработкой битых фото
 function ImgWithFallback({ src, alt }: { src: string; alt: string }) {
   if (!src) return null
-
   return (
     <div className={styles.imgWrap}>
       <img
@@ -98,7 +97,6 @@ function ImgWithFallback({ src, alt }: { src: string; alt: string }) {
         className={styles.img}
         loading="lazy"
         onError={(e) => {
-          // Скрываем весь блок при ошибке загрузки
           const wrap = e.currentTarget.closest('.' + styles.imgWrap) as HTMLElement | null
           if (wrap) wrap.style.display = 'none'
         }}

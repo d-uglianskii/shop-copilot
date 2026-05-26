@@ -55,19 +55,3 @@
   max-width: 1200px;
   margin: 0 auto;
 }
-
-.trendingLink { padding: 0 32px 48px; max-width: 1200px; margin: 0 auto; }
-.trendingCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #fff;
-  border: 1px solid #f0f0f0;
-  border-radius: 14px;
-  padding: 20px 24px;
-  text-decoration: none;
-  transition: box-shadow 0.2s, border-color 0.2s;
-}
-.trendingCard:hover { border-color: #e0dafb; box-shadow: 0 4px 16px rgba(91,79,207,0.08); }
-.trendingTitle { font-size: 16px; font-weight: 700; color: #111; margin-bottom: 4px; }
-.trendingSub   { font-size: 13px; color: #9ca3af; }

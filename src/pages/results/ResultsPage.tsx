@@ -18,40 +18,35 @@ export function ResultsPage() {
   const { products, reviews, status, error, loadingStep, query: currentQuery } =
     useAppSelector((s) => s.search)
 
-  // Бесконечный скролл — просто циклим уже загруженные 15 товаров
   const [visibleProducts, setVisibleProducts] = useState<Product[]>([])
-  const [, setPage] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const loaderRef = useRef<HTMLDivElement>(null)
   const ITEMS_PER_PAGE = 5
 
   useEffect(() => {
     if (query && query !== currentQuery) {
       dispatch(fetchProducts(query))
-      setPage(0)
       setVisibleProducts([])
     }
   }, [query, currentQuery, dispatch])
 
-  // Когда пришли новые продукты — показываем первую порцию
   useEffect(() => {
     if (products.length > 0) {
-      setPage(0)
       setVisibleProducts(products.slice(0, ITEMS_PER_PAGE))
     }
   }, [products])
 
-  // IntersectionObserver для бесконечного скролла
   const loadMore = useCallback(() => {
     if (!products.length) return
     setVisibleProducts((prev) => {
-      const nextPage = Math.floor(prev.length / products.length) // сколько полных циклов прошло
       const start = prev.length % products.length
       const end = Math.min(start + ITEMS_PER_PAGE, products.length)
-      const chunk = products.slice(start, end)
-      // Переименовываем id чтобы React не ругался на дубли
-      const cycle = nextPage + 1
-      const renamed = chunk.map((p) => ({ ...p, id: `${p.id}-c${cycle}-${start}` }))
-      return [...prev, ...renamed]
+      const cycle = Math.floor(prev.length / products.length) + 1
+      const chunk = products.slice(start, end).map((p) => ({
+        ...p,
+        id: `${p.id}-c${cycle}-${start}`,
+      }))
+      return [...prev, ...chunk]
     })
   }, [products])
 
@@ -68,8 +63,8 @@ export function ResultsPage() {
 
   const handleApplyFilters = () => {
     if (query) {
-      setPage(0)
       setVisibleProducts([])
+      setFiltersOpen(false)
       dispatch(fetchProducts(query))
     }
   }
@@ -85,7 +80,7 @@ export function ResultsPage() {
       </div>
 
       {status === 'loading' && (
-        <div className={styles.loading} role="status" aria-live="polite">
+        <div className={styles.loading}>
           <Spinner size="lg" />
           <p className={styles.loadingText}>Ищем товары для вас...</p>
           {loadingStep && <p className={styles.loadingStep}>{loadingStep}</p>}
@@ -93,7 +88,7 @@ export function ResultsPage() {
       )}
 
       {status === 'failed' && (
-        <div className={styles.error} role="alert">
+        <div className={styles.error}>
           <strong>Ошибка:</strong> {error}
           <br />
           <button className={styles.retryBtn} onClick={() => dispatch(fetchProducts(query))}>
@@ -104,7 +99,9 @@ export function ResultsPage() {
 
       {(status === 'succeeded' || status === 'idle') && (
         <div className={styles.body}>
-          <div className={styles.sidebarWrap}>
+
+          {/* Десктоп сайдбар */}
+          <div className={styles.sidebarDesktop}>
             <FiltersSidebar />
             <button className={styles.applyBtn} onClick={handleApplyFilters}>
               Применить фильтры
@@ -117,11 +114,35 @@ export function ResultsPage() {
                 <div className={styles.mainHeader}>
                   <div>
                     <h2 className={styles.mainTitle}>Лучшие находки для вас</h2>
-                    <p className={styles.mainSub}>
-                      Найдено {products.length} товаров по: «{query}»
-                    </p>
+                    <p className={styles.mainSub}>Найдено {products.length} товаров по: «{query}»</p>
                   </div>
+                  {/* Кнопка фильтров на мобилке */}
+                  <button
+                    className={styles.filterToggle}
+                    onClick={() => setFiltersOpen((v) => !v)}
+                    aria-expanded={filtersOpen}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="4" y1="6" x2="20" y2="6"/>
+                      <line x1="8" y1="12" x2="20" y2="12"/>
+                      <line x1="12" y1="18" x2="20" y2="18"/>
+                    </svg>
+                    Фильтры
+                  </button>
                 </div>
+
+                {/* Мобильный дровер с фильтрами */}
+                {filtersOpen && (
+                  <div className={styles.mobileFilters}>
+                    <FiltersSidebar />
+                    <button className={styles.applyBtn} onClick={handleApplyFilters}>
+                      Применить фильтры
+                    </button>
+                    <button className={styles.closeFilters} onClick={() => setFiltersOpen(false)}>
+                      Закрыть
+                    </button>
+                  </div>
+                )}
 
                 <div className={styles.products}>
                   {visibleProducts.map((p) => (
@@ -129,7 +150,6 @@ export function ResultsPage() {
                   ))}
                 </div>
 
-                {/* Триггер бесконечного скролла */}
                 <div ref={loaderRef} className={styles.infiniteLoader}>
                   <Spinner size="sm" />
                   <span>Загружаем ещё...</span>

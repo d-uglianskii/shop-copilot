@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/providers/hooks'
 import { authActions } from '@/features/auth'
 import styles from './Navbar.module.css'
@@ -15,9 +15,12 @@ function LogoIcon() {
 }
 
 export function Navbar() {
-  const dispatch = useAppDispatch()
-  const navigate = useNavigate()
-  const user = useAppSelector((s) => s.auth.user)
+  const dispatch  = useAppDispatch()
+  const navigate  = useNavigate()
+  const location  = useLocation()
+  const user      = useAppSelector((s) => s.auth.user)
+
+  const isActive = (path: string) => location.pathname === path
 
   return (
     <nav className={styles.nav}>
@@ -25,6 +28,16 @@ export function Navbar() {
         <LogoIcon />
         ShopCopilot
       </Link>
+
+      <div className={styles.links}>
+        <Link to="/" className={`${styles.navLink} ${isActive('/') ? styles.navLinkActive : ''}`}>
+          Главная
+        </Link>
+        <Link to="/trending" className={`${styles.navLink} ${isActive('/trending') ? styles.navLinkActive : ''}`}>
+          Рекомендации
+        </Link>
+      </div>
+
       <div className={styles.right}>
         <button className={styles.iconBtn} onClick={() => navigate('/')} title="Поиск" aria-label="Поиск">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -33,21 +46,11 @@ export function Navbar() {
         </button>
 
         {user ? (
-          <button
-            className={styles.avatarBtn}
-            onClick={() => navigate('/profile')}
-            title={user.name}
-            aria-label="Профиль"
-          >
+          <button className={styles.avatarBtn} onClick={() => navigate('/profile')} title={user.name}>
             {user.name.slice(0, 1).toUpperCase()}
           </button>
         ) : (
-          <button
-            className={styles.iconBtn}
-            onClick={() => dispatch(authActions.openModal('login'))}
-            title="Войти"
-            aria-label="Войти"
-          >
+          <button className={styles.iconBtn} onClick={() => dispatch(authActions.openModal('login'))} title="Войти">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
               <circle cx="12" cy="7" r="4"/>
