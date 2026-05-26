@@ -11,7 +11,7 @@ export function TrendingPage() {
           <h1 className={styles.title}>Популярные рекомендации</h1>
           <p className={styles.sub}>Проверенный опыт реальных покупателей</p>
         </div>
-        <TrendingRecommendations />
+        <TrendingRecommendations embedded />
       </div>
     </div>
   )

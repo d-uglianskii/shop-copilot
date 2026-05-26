@@ -74,3 +74,17 @@
   transition: all 0.15s;
 }
 .shareBtn:hover { background: #f9fafb; color: #374151; }
+
+.favBtn {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 10px;
+  cursor: pointer;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  transition: all 0.15s;
+}
+.favBtn:hover { border-color: #fca5a5; color: #ef4444; background: #fff5f5; }
+.favActive    { border-color: #fca5a5 !important; color: #ef4444 !important; background: #fff5f5 !important; }

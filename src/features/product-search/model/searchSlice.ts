@@ -2,7 +2,6 @@ import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit'
 import type { Product } from '@/entities/product'
 import type { Review } from '@/entities/review'
 import { searchProductsApi } from '../api/searchApi'
-import { authActions } from '@/features/auth'
 import type { RootState } from '@/app/providers/store'
 
 export type SearchStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
@@ -17,12 +16,8 @@ interface SearchState {
 }
 
 const initialState: SearchState = {
-  query: '',
-  products: [],
-  reviews: [],
-  status: 'idle',
-  error: null,
-  loadingStep: '',
+  query: '', products: [], reviews: [],
+  status: 'idle', error: null, loadingStep: '',
 }
 
 export const fetchProducts = createAsyncThunk(
@@ -33,18 +28,10 @@ export const fetchProducts = createAsyncThunk(
     const timer = setInterval(() => {
       if (i < steps.length) dispatch(setLoadingStep(steps[i++]))
     }, 800)
-
     try {
       const state = getState() as RootState
       const result = await searchProductsApi(query, state.filters)
       clearInterval(timer)
-
-      // Записываем в историю если залогинен
-      dispatch(authActions.addToHistory({
-        query,
-        resultsCount: result.products.length,
-      }))
-
       return result
     } catch (err: unknown) {
       clearInterval(timer)
@@ -57,7 +44,7 @@ const searchSlice = createSlice({
   name: 'search',
   initialState,
   reducers: {
-    setQuery(state, action: PayloadAction<string>)      { state.query       = action.payload },
+    setQuery(state, action: PayloadAction<string>)      { state.query = action.payload },
     setLoadingStep(state, action: PayloadAction<string>){ state.loadingStep = action.payload },
     clearResults(state) {
       state.products = []; state.reviews = []; state.status = 'idle'; state.error = null
@@ -65,17 +52,20 @@ const searchSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProducts.pending,   (state, action) => {
+      .addCase(fetchProducts.pending, (state, action) => {
         state.status = 'loading'; state.error = null
-        state.query  = action.meta.arg; state.products = []; state.reviews = []
+        state.query = action.meta.arg; state.products = []; state.reviews = []
       })
       .addCase(fetchProducts.fulfilled, (state, action) => {
         state.status = 'succeeded'
-        state.products = action.payload.products; state.reviews = action.payload.reviews
+        state.products = action.payload.products
+        state.reviews = action.payload.reviews
         state.loadingStep = ''
       })
-      .addCase(fetchProducts.rejected,  (state, action) => {
-        state.status = 'failed'; state.error = action.payload as string; state.loadingStep = ''
+      .addCase(fetchProducts.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload as string
+        state.loadingStep = ''
       })
   },
 })

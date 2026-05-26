@@ -1,8 +1,8 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: 32px;
-  padding: 16px 32px;
+  gap: 24px;
+  padding: 14px 32px;
   border-bottom: 1px solid #f0f0f0;
   background: #fff;
   position: sticky;
@@ -21,13 +21,13 @@
   flex-shrink: 0;
 }
 
+/* Десктоп ссылки */
 .links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
 }
-
 .navLink {
   padding: 7px 14px;
   border-radius: 8px;
@@ -37,42 +37,124 @@
   text-decoration: none;
   transition: all 0.15s;
 }
-.navLink:hover { background: #f3f4f6; color: #111; }
-.navLinkActive  { background: #ede9fe; color: #5B4FCF; font-weight: 600; }
+.navLink:hover   { background: #f3f4f6; color: #111; }
+.navLinkActive   { background: #ede9fe; color: #5B4FCF; font-weight: 600; }
 
-.right { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-
-.iconBtn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: #6b7280;
-  padding: 8px;
-  border-radius: 8px;
+/* Десктоп правые кнопки */
+.rightDesktop {
   display: flex;
-  transition: all 0.15s;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.iconBtn {
+  background: none; border: none; cursor: pointer;
+  color: #6b7280; padding: 8px; border-radius: 8px;
+  display: flex; transition: all 0.15s;
 }
 .iconBtn:hover { background: #f3f4f6; color: #111; }
 
 .avatarBtn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 34px; height: 34px; border-radius: 50%;
   background: linear-gradient(135deg, #5B4FCF, #7c6fe0);
-  color: #fff;
-  border: none;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  transition: transform 0.15s;
+  color: #fff; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  font-family: inherit; transition: transform 0.15s;
 }
 .avatarBtn:hover { transform: scale(1.08); }
 
-@media (max-width: 600px) {
+/* Бургер — только мобилка */
+.burger {
+  display: none;
+  background: none; border: none; cursor: pointer;
+  color: #374151; padding: 6px; border-radius: 8px;
+  margin-left: auto;
+  transition: background 0.15s;
+}
+.burger:hover { background: #f3f4f6; }
+
+/* Мобильное меню */
+.overlay {
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(0,0,0,0.3);
+  backdrop-filter: blur(2px);
+}
+.mobileMenu {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: 280px;
+  background: #fff;
+  z-index: 200;
+  padding: 24px 20px;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: slideIn 0.22s ease;
+}
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+.mobileLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.mobileLink {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #374151;
+  text-decoration: none;
+  transition: all 0.15s;
+}
+.mobileLink:hover    { background: #f3f4f6; }
+.mobileLinkActive    { background: #ede9fe; color: #5B4FCF; font-weight: 600; }
+
+.mobileDivider { height: 1px; background: #f0f0f0; margin: 8px 0; }
+
+.mobileActions { margin-top: auto; }
+
+.mobileActionBtn {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; background: #f9fafb;
+  border: 1px solid #f0f0f0; border-radius: 12px;
+  padding: 12px 14px; cursor: pointer;
+  font-family: inherit; text-align: left;
+  transition: background 0.15s;
+}
+.mobileActionBtn:hover { background: #f3f4f6; }
+
+.mobileAvatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: linear-gradient(135deg, #5B4FCF, #7c6fe0);
+  color: #fff; font-size: 16px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.mobileUserName  { font-size: 14px; font-weight: 600; color: #111; }
+.mobileUserEmail { font-size: 12px; color: #9ca3af; margin-top: 1px; }
+
+.mobileLoginBtn {
+  width: 100%; padding: 13px;
+  background: #5B4FCF; color: #fff;
+  border: none; border-radius: 10px;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
+  transition: background 0.15s;
+}
+.mobileLoginBtn:hover { background: #4a3fb8; }
+
+/* Переключение десктоп/мобилка */
+@media (max-width: 720px) {
   .nav { padding: 12px 16px; gap: 12px; }
-  .navLink { padding: 6px 10px; font-size: 13px; }
+  .links        { display: none; }
+  .rightDesktop { display: none; }
+  .burger       { display: flex; }
 }

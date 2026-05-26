@@ -1,3 +1,5 @@
+import { useAppDispatch, useAppSelector } from '@/app/providers/hooks'
+import { authActions } from '@/features/auth'
 import type { Product } from '@/entities/product'
 import { Button } from '@/shared/ui/button'
 import styles from './ProductCard.module.css'
@@ -7,7 +9,20 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const dispatch  = useAppDispatch()
+  const user      = useAppSelector((s) => s.auth.user)
+  const favorites = useAppSelector((s) => s.auth.favorites)
+  const isFaved   = favorites.some(f => f.product.id === product.id)
+
   const bestPrice = product.prices.find((p) => p.best) ?? product.prices[0]
+
+  const handleFavorite = () => {
+    if (!user) {
+      dispatch(authActions.openModal('login'))
+      return
+    }
+    dispatch(authActions.toggleFavorite(product))
+  }
 
   return (
     <article className={styles.card}>
@@ -26,20 +41,17 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <h3 className={styles.name}>{product.name}</h3>
 
-        {/* why — только первые два пункта, без "Соответствует запросу" */}
         {product.why.filter(r => !r.includes('запросу')).length > 0 && (
           <ul className={styles.why}>
-            {product.why
-              .filter(r => !r.includes('запросу'))
-              .map((reason, i) => (
-                <li key={i} className={styles.whyItem}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#16a34a" className={styles.checkIcon}>
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                    <polyline points="22 4 12 14.01 9 11.01"/>
-                  </svg>
-                  {reason}
-                </li>
-              ))}
+            {product.why.filter(r => !r.includes('запросу')).map((reason, i) => (
+              <li key={i} className={styles.whyItem}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="#16a34a" className={styles.checkIcon}>
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                {reason}
+              </li>
+            ))}
           </ul>
         )}
 
@@ -70,6 +82,22 @@ export function ProductCard({ product }: ProductCardProps) {
           ) : (
             <Button variant="primary" size="sm">Смотреть товар</Button>
           )}
+
+          {/* Избранное */}
+          <button
+            className={`${styles.favBtn} ${isFaved ? styles.favActive : ''}`}
+            onClick={handleFavorite}
+            title={isFaved ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-label={isFaved ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-pressed={isFaved}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24"
+              fill={isFaved ? 'currentColor' : 'none'}
+              stroke="currentColor" strokeWidth="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+          </button>
+
           <button className={styles.shareBtn} title="Поделиться" onClick={() => {
             if (navigator.share && bestPrice?.url) {
               navigator.share({ title: product.name, url: bestPrice.url }).catch(() => {})
@@ -92,10 +120,7 @@ function ImgWithFallback({ src, alt }: { src: string; alt: string }) {
   return (
     <div className={styles.imgWrap}>
       <img
-        src={src}
-        alt={alt}
-        className={styles.img}
-        loading="lazy"
+        src={src} alt={alt} className={styles.img} loading="lazy"
         onError={(e) => {
           const wrap = e.currentTarget.closest('.' + styles.imgWrap) as HTMLElement | null
           if (wrap) wrap.style.display = 'none'

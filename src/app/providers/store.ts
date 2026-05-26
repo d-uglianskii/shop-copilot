@@ -1,15 +1,17 @@
 import { configureStore } from '@reduxjs/toolkit'
-import searchReducer from '@/features/product-search/model/searchSlice'
-import { filtersReducer } from '@/features/filters'
-import { authReducer } from '@/features/auth'
+import searchReducer   from '@/features/product-search/model/searchSlice'
+import { filtersReducer }   from '@/features/filters'
+import { authReducer }      from '@/features/auth'
+import { recurringReducer } from '@/features/recurring'
 
 export const store = configureStore({
   reducer: {
-    search:  searchReducer,
-    filters: filtersReducer,
-    auth:    authReducer,
+    search:    searchReducer,
+    filters:   filtersReducer,
+    auth:      authReducer,
+    recurring: recurringReducer,
   },
 })
 
-export type RootState    = ReturnType<typeof store.getState>
-export type AppDispatch  = typeof store.dispatch
+export type RootState   = ReturnType<typeof store.getState>
+export type AppDispatch = typeof store.dispatch

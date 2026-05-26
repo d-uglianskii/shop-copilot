@@ -1,10 +1,10 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
+import type { Product } from '@/entities/product'
 
-export interface SearchHistoryItem {
+export interface FavoriteItem {
   id: string
-  query: string
-  resultsCount: number
-  timestamp: number
+  product: Product
+  addedAt: number
 }
 
 export interface User {
@@ -16,7 +16,7 @@ export interface User {
 
 interface AuthState {
   user: User | null
-  searchHistory: SearchHistoryItem[]
+  favorites: FavoriteItem[]
   isModalOpen: boolean
   modalTab: 'login' | 'register'
 }
@@ -24,21 +24,27 @@ interface AuthState {
 function loadFromStorage(): Partial<AuthState> {
   try {
     const user = localStorage.getItem('sc_user')
-    const history = localStorage.getItem('sc_history')
-    return {
-      user: user ? (JSON.parse(user) as User) : null,
-      searchHistory: history ? (JSON.parse(history) as SearchHistoryItem[]) : [],
-    }
+    return { user: user ? (JSON.parse(user) as User) : null }
   } catch {
     return {}
   }
+}
+
+function loadFavorites(userId: string): FavoriteItem[] {
+  try {
+    return JSON.parse(localStorage.getItem(`sc_favs_${userId}`) ?? '[]') as FavoriteItem[]
+  } catch { return [] }
+}
+
+function saveFavorites(userId: string, items: FavoriteItem[]) {
+  localStorage.setItem(`sc_favs_${userId}`, JSON.stringify(items))
 }
 
 const persisted = loadFromStorage()
 
 const initialState: AuthState = {
   user: persisted.user ?? null,
-  searchHistory: persisted.searchHistory ?? [],
+  favorites: persisted.user ? loadFavorites(persisted.user.id) : [],
   isModalOpen: false,
   modalTab: 'login',
 }
@@ -51,58 +57,40 @@ const authSlice = createSlice({
       state.isModalOpen = true
       state.modalTab = action.payload
     },
-    closeModal(state) {
-      state.isModalOpen = false
-    },
+    closeModal(state) { state.isModalOpen = false },
     setModalTab(state, action: PayloadAction<'login' | 'register'>) {
       state.modalTab = action.payload
     },
     login(state, action: PayloadAction<User>) {
       state.user = action.payload
       state.isModalOpen = false
-      // Загружаем историю этого пользователя
-      try {
-        const history = localStorage.getItem(`sc_history_${action.payload.id}`)
-        state.searchHistory = history ? (JSON.parse(history) as SearchHistoryItem[]) : []
-      } catch {
-        state.searchHistory = []
-      }
+      state.favorites = loadFavorites(action.payload.id)
     },
     logout(state) {
       state.user = null
-      state.searchHistory = []
+      state.favorites = []
       localStorage.removeItem('sc_user')
     },
-    addToHistory(state, action: PayloadAction<{ query: string; resultsCount: number }>) {
+    toggleFavorite(state, action: PayloadAction<Product>) {
       if (!state.user) return
-      // Не дублируем одинаковые запросы подряд
-      if (state.searchHistory[0]?.query === action.payload.query) return
-      const item: SearchHistoryItem = {
-        id: `h_${Date.now()}`,
-        query: action.payload.query,
-        resultsCount: action.payload.resultsCount,
-        timestamp: Date.now(),
+      const product = action.payload
+      const idx = state.favorites.findIndex(f => f.product.id === product.id)
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1)
+      } else {
+        state.favorites.unshift({ id: `fav-${Date.now()}`, product, addedAt: Date.now() })
       }
-      state.searchHistory = [item, ...state.searchHistory].slice(0, 50)
-      localStorage.setItem(
-        `sc_history_${state.user.id}`,
-        JSON.stringify(state.searchHistory)
-      )
+      saveFavorites(state.user.id, state.favorites)
     },
-    removeFromHistory(state, action: PayloadAction<string>) {
-      state.searchHistory = state.searchHistory.filter((h) => h.id !== action.payload)
-      if (state.user) {
-        localStorage.setItem(
-          `sc_history_${state.user.id}`,
-          JSON.stringify(state.searchHistory)
-        )
-      }
+    removeFavorite(state, action: PayloadAction<string>) {
+      if (!state.user) return
+      state.favorites = state.favorites.filter(f => f.product.id !== action.payload)
+      saveFavorites(state.user.id, state.favorites)
     },
-    clearHistory(state) {
-      state.searchHistory = []
-      if (state.user) {
-        localStorage.removeItem(`sc_history_${state.user.id}`)
-      }
+    clearFavorites(state) {
+      if (!state.user) return
+      state.favorites = []
+      localStorage.removeItem(`sc_favs_${state.user.id}`)
     },
   },
 })
