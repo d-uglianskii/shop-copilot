@@ -33,35 +33,33 @@ interface ApiSearchResult {
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
-// Казахстанские и нишевые площадки
 const SOURCE_DOMAINS: Record<SourceKey, string> = {
   kaspi:     'kaspi.kz',
   aliexpress: 'aliexpress.com',
   temu:      'temu.com',
   amazon:    'amazon.com',
   shein:     'shein.com',
-  flip:      'flip.kz',          // казахстанский маркетплейс электроники
-  technodom: 'technodom.com',    // техника KZ
-  sulpak:    'sulpak.kz',        // электроника KZ
-  mechta:    'mechta.kz',        // бытовая техника KZ
+  flip:      'flip.kz',
+  technodom: 'technodom.com',
+  sulpak:    'sulpak.kz',
+  mechta:    'mechta.kz',
   official:  '',
 }
 
 function isSource(source: string | undefined, key: SourceKey): boolean {
   const domain = SOURCE_DOMAINS[key]
   if (!domain) return false
-  const host = domain.split('.')[0]
-  return (source ?? '').toLowerCase().includes(host)
+  return (source ?? '').toLowerCase().includes(domain.split('.')[0])
 }
 
-function mapItem(item: SerpShoppingResult, i: number, idPrefix = ''): Product {
+function mapItem(item: SerpShoppingResult, i: number): Product {
   const source = item.source ?? 'Магазин'
   const priceKzt = item.extracted_price
     ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}`
     : item.price ?? 'Цена не указана'
 
   return {
-    id: `${idPrefix}product-${i}-${Date.now()}`,
+    id: `p-${i}-${Math.random().toString(36).slice(2)}`,
     name: item.title ?? 'Без названия',
     brand: source,
     image: item.thumbnail ?? '',
@@ -83,14 +81,15 @@ function mapItem(item: SerpShoppingResult, i: number, idPrefix = ''): Product {
 }
 
 async function serpFetch(params: Record<string, string>): Promise<SerpShoppingResult[]> {
-  const qs = new URLSearchParams(params)
-  const res = await fetch(`/serpapi/search.json?${qs}`)
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: string }
-    throw new Error(err.error ?? `Ошибка ${res.status}`)
+  try {
+    const qs = new URLSearchParams(params)
+    const res = await fetch(`/serpapi/search.json?${qs}`)
+    if (!res.ok) return []
+    const data = await res.json() as { shopping_results?: SerpShoppingResult[] }
+    return data.shopping_results ?? []
+  } catch {
+    return []
   }
-  const data = await res.json() as { shopping_results?: SerpShoppingResult[] }
-  return data.shopping_results ?? []
 }
 
 export async function searchProductsApi(
@@ -98,49 +97,49 @@ export async function searchProductsApi(
   filters?: SearchFilters,
 ): Promise<ApiSearchResult> {
 
-  // 4 параллельных запроса: глобал + kaspi + китайские + KZ-нишевые
-  const [globalR, kaspiR, chineseR, kzNicheR] = await Promise.allSettled([
+  // 5 параллельных запросов — каждый бьёт в свой регион/источник
+  const [r1, r2, r3, r4, r5] = await Promise.all([
+    // 1. Глобальный US — Amazon, eBay, Best Buy и т.д. (самый богатый пул)
+    serpFetch({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '10' }),
+    // 2. AliExpress напрямую
+    serpFetch({ engine: 'google_shopping', q: `${query} site:aliexpress.com`, hl: 'en', gl: 'us', num: '10' }),
+    // 3. Temu + Shein
+    serpFetch({ engine: 'google_shopping', q: `${query} site:temu.com OR site:shein.com`, hl: 'en', gl: 'us', num: '10' }),
+    // 4. Глобальный RU — Wildberries, Ozon и т.д. попадут сюда
     serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '10' }),
-    serpFetch({ engine: 'google_shopping', q: `${query} site:kaspi.kz`, hl: 'ru', gl: 'ru', num: '10' }),
-    serpFetch({
-      engine: 'google_shopping',
-      q: `${query} site:aliexpress.com OR site:temu.com OR site:shein.com`,
-      hl: 'en', gl: 'us', num: '10',
-    }),
-    serpFetch({
-      engine: 'google_shopping',
-      q: `${query} site:flip.kz OR site:technodom.com OR site:sulpak.kz OR site:mechta.kz`,
-      hl: 'ru', gl: 'ru', num: '10',
-    }),
+    // 5. Kaspi + казахстанские нишевые
+    serpFetch({ engine: 'google_shopping', q: `${query} kaspi OR flip OR technodom OR sulpak OR mechta`, hl: 'ru', gl: 'ru', num: '10' }),
   ])
 
-  const global   = globalR.status   === 'fulfilled' ? globalR.value   : []
-  const kaspi    = kaspiR.status    === 'fulfilled' ? kaspiR.value    : []
-  const chinese  = chineseR.status  === 'fulfilled' ? chineseR.value  : []
-  const kzNiche  = kzNicheR.status  === 'fulfilled' ? kzNicheR.value  : []
-
-  // Дедупликация по title (первые 40 символов)
+  // Дедупликация по заголовку
   const seen = new Set<string>()
   const dedup = (arr: SerpShoppingResult[]) =>
     arr.filter((item) => {
-      const key = (item.title ?? '').toLowerCase().slice(0, 40)
-      if (seen.has(key)) return false
+      const key = (item.title ?? '').toLowerCase().slice(0, 50)
+      if (!key || seen.has(key)) return false
       seen.add(key)
       return true
     })
 
-  // Приоритет: KZ-нишевые → kaspi → глобал → китайские
-  const merged = dedup([...kzNiche, ...kaspi, ...global, ...chinese])
+  // Перемешиваем чтобы разные источники чередовались
+  const all: SerpShoppingResult[] = []
+  const maxLen = Math.max(r1.length, r2.length, r3.length, r4.length, r5.length)
+  for (let i = 0; i < maxLen; i++) {
+    if (r5[i]) all.push(r5[i]) // KZ первыми
+    if (r4[i]) all.push(r4[i]) // RU вторыми
+    if (r1[i]) all.push(r1[i]) // US глобал
+    if (r2[i]) all.push(r2[i]) // AliExpress
+    if (r3[i]) all.push(r3[i]) // Temu/Shein
+  }
+
+  let filtered = dedup(all)
 
   // === ФИЛЬТРЫ ===
-  let filtered = merged
-
   if (filters) {
     const enabledSources = (Object.keys(filters.sources) as SourceKey[]).filter(k => filters.sources[k])
     if (enabledSources.length < Object.keys(filters.sources).length) {
       filtered = filtered.filter(item =>
-        enabledSources.some(k => isSource(item.source, k)) ||
-        enabledSources.includes('official')
+        enabledSources.some(k => isSource(item.source, k)) || enabledSources.includes('official')
       )
     }
     filtered = filtered.filter(item => {
@@ -159,7 +158,6 @@ export async function searchProductsApi(
     }
   }
 
-  // Берём до 15
   const result = filtered.slice(0, 15)
 
   if (!result.length) {
