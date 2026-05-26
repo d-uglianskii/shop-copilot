@@ -1,12 +1,14 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 
-export type SourceKey = 'kaspi' | 'aliexpress' | 'temu' | 'amazon' | 'shein' | 'official'
+export type SourceKey =
+  | 'kaspi' | 'aliexpress' | 'temu' | 'amazon' | 'shein'
+  | 'flip' | 'technodom' | 'sulpak' | 'mechta' | 'official'
 
 interface FiltersState {
   freeShipping: boolean
   inStock: boolean
   sources: Record<SourceKey, boolean>
-  maxPrice: number   // в тенге
+  maxPrice: number
   minRating: number
   kazakhstanSeller: boolean
 }
@@ -20,9 +22,13 @@ const initialState: FiltersState = {
     temu:      true,
     amazon:    true,
     shein:     true,
+    flip:      true,
+    technodom: true,
+    sulpak:    true,
+    mechta:    true,
     official:  true,
   },
-  maxPrice: 500000,  // ₸500 000
+  maxPrice: 500000,
   minRating: 0,
   kazakhstanSeller: false,
 }
@@ -37,8 +43,8 @@ const filtersSlice = createSlice({
     toggleSource(state, action: PayloadAction<SourceKey>) {
       state.sources[action.payload] = !state.sources[action.payload]
     },
-    setMaxPrice(state, action: PayloadAction<number>) { state.maxPrice  = action.payload },
-    setMinRating(state, action: PayloadAction<number>){ state.minRating = action.payload },
+    setMaxPrice(state, action: PayloadAction<number>)  { state.maxPrice  = action.payload },
+    setMinRating(state, action: PayloadAction<number>) { state.minRating = action.payload },
     resetFilters: () => initialState,
   },
 })

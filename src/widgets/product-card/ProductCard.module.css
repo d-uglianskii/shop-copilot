@@ -12,46 +12,30 @@
   border-color: #e5e7eb;
   box-shadow: 0 4px 16px rgba(0,0,0,0.07);
 }
-@media (max-width: 640px) {
-  .card { grid-template-columns: 1fr; }
-}
+@media (max-width: 640px) { .card { grid-template-columns: 1fr; } }
 
-.imgWrap { position: relative; }
+.imgWrap { }
 .img {
   width: 180px;
   height: 170px;
   object-fit: cover;
   border-radius: 10px;
   background: #f9fafb;
+  display: block;
 }
-.imgPlaceholder {
-  width: 180px;
-  height: 170px;
-  border-radius: 10px;
-  background: linear-gradient(135deg,#ede9fe 0%,#ddd8fc 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+@media (max-width: 640px) { .img { width: 100%; height: 200px; } }
 
 .body { display: flex; flex-direction: column; gap: 10px; }
-.topRow { display: flex; align-items: center; gap: 8px; }
 
 .rating { display: flex; align-items: center; gap: 4px; }
-.ratingNum { font-size: 13px; font-weight: 600; color: #374151; margin-left: 4px; }
+.ratingNum   { font-size: 13px; font-weight: 600; color: #374151; margin-left: 4px; }
 .ratingCount { font-size: 13px; color: #9ca3af; }
 
-.name { font-size: 20px; font-weight: 700; line-height: 1.2; color: #111; margin: 0; }
+.name { font-size: 18px; font-weight: 700; line-height: 1.25; color: #111; margin: 0; }
 
 .why { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.whyItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #15803d;
-}
-.checkIcon { flex-shrink: 0; }
+.whyItem { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: #15803d; line-height: 1.4; }
+.checkIcon { flex-shrink: 0; margin-top: 1px; }
 
 .pricesBlock { display: flex; flex-direction: column; gap: 0; }
 .pricesLabel { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
@@ -64,7 +48,7 @@
   font-size: 13px;
 }
 .priceRow:last-child { border-bottom: none; }
-.storeName { color: #6b7280; }
+.storeName  { color: #6b7280; }
 .priceRight { display: flex; align-items: center; gap: 8px; }
 .priceRight strong { color: #111; }
 .bestDeal {
@@ -77,3 +61,16 @@
 }
 
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+.shareBtn {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 8px;
+  padding: 9px 10px;
+  cursor: pointer;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  transition: all 0.15s;
+}
+.shareBtn:hover { background: #f9fafb; color: #374151; }

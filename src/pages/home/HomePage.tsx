@@ -1,9 +1,8 @@
 import { Navbar } from '@/widgets/navbar'
 import { SearchBar } from '@/widgets/search-bar'
 import { CategoryGrid } from '@/widgets/category-grid'
-import { TrendingRecommendations } from '@/widgets/trending'
 import { Chip } from '@/shared/ui/chip'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAppDispatch } from '@/app/providers/hooks'
 import { fetchProducts } from '@/features/product-search'
 import styles from './HomePage.module.css'
@@ -35,8 +34,8 @@ export function HomePage() {
             Найдите нужный товар,<br />а не просто результаты поиска
           </h1>
           <p className={styles.sub}>
-            Опишите что вам нужно — AI найдёт лучшие варианты<br />
-            на Kaspi.kz, AliExpress, Temu и других площадках
+            Описывайте своими словами — ShopCopilot найдёт лучшие варианты<br />
+            на Kaspi.kz, AliExpress, Temu, Flip.kz и других площадках
           </p>
           <div className={styles.badge}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#5B4FCF">
@@ -60,7 +59,18 @@ export function HomePage() {
           <CategoryGrid />
         </section>
 
-        <TrendingRecommendations />
+        {/* Ссылка на страницу рекомендаций */}
+        <div className={styles.trendingLink}>
+          <Link to="/trending" className={styles.trendingCard}>
+            <div>
+              <h3 className={styles.trendingTitle}>Популярные рекомендации</h3>
+              <p className={styles.trendingSub}>Проверенный опыт реальных покупателей</p>
+            </div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B4FCF" strokeWidth="2">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </Link>
+        </div>
       </main>
     </div>
   )

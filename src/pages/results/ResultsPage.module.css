@@ -96,3 +96,13 @@
   transition: background 0.15s;
 }
 .applyBtn:hover { background: #4a3fb8; }
+
+.infiniteLoader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: #9ca3af;
+  font-size: 13px;
+}

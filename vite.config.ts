@@ -8,6 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      devOptions: { enabled: false },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
         name: 'ShopCopilot',
@@ -25,6 +26,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Не кешируем API запросы
+        navigateFallbackDenylist: [/^\/serpapi/, /^\/api/],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
@@ -49,6 +52,9 @@ export default defineConfig({
             },
           },
         ],
+        // Принудительно обновляем SW при каждом деплое
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
