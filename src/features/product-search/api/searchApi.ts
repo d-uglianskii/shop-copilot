@@ -13,29 +13,17 @@ export interface SearchFilters {
   maxDeliveryDays: number | null
 }
 
-// Органический результат поиска
-interface OrganicResult {
+interface SerpItem {
   title?: string
-  link?: string
-  snippet?: string
-  thumbnail?: string
-  price?: string
-  rating?: number
-  reviews?: number
-  source?: string
-}
-
-// Shopping результат
-interface ShoppingResult {
-  title?: string
-  link?: string
-  product_link?: string
   price?: string
   extracted_price?: number
-  thumbnail?: string
   rating?: number
   reviews?: number
   source?: string
+  link?: string
+  product_link?: string
+  thumbnail?: string
+  snippet?: string
 }
 
 interface ApiSearchResult {
@@ -44,24 +32,29 @@ interface ApiSearchResult {
 }
 
 const SOURCE_CONFIG: Record<SourceKey, { domain: string; label: string; lang: string; gl: string }> = {
-  flip:           { domain: 'flip.kz',          label: 'Flip.kz',         lang: 'ru', gl: 'ru' },
-  technodom:      { domain: 'technodom.com',     label: 'Technodom',       lang: 'ru', gl: 'ru' },
-  sulpak:         { domain: 'sulpak.kz',         label: 'Sulpak.kz',       lang: 'ru', gl: 'ru' },
-  mechta:         { domain: 'mechta.kz',         label: 'Mechta.kz',       lang: 'ru', gl: 'ru' },
-  arbuz:          { domain: 'arbuz.kz',          label: 'Arbuz.kz',        lang: 'ru', gl: 'ru' },
-  small:          { domain: 'small.kz',          label: 'Small.kz',        lang: 'ru', gl: 'ru' },
-  dns:            { domain: 'dns-shop.kz',       label: 'DNS Казахстан',   lang: 'ru', gl: 'ru' },
-  olx_kz:         { domain: 'olx.kz',           label: 'OLX.kz',          lang: 'ru', gl: 'ru' },
-  satu_kz:        { domain: 'satu.kz',          label: 'Satu.kz',         lang: 'ru', gl: 'ru' },
-  leroymerlin_kz: { domain: 'leroymerlin.kz',   label: 'Leroy Merlin KZ', lang: 'ru', gl: 'ru' },
-  aliexpress:     { domain: 'aliexpress.com',    label: 'AliExpress',      lang: 'en', gl: 'us' },
-  temu:           { domain: 'temu.com',          label: 'Temu',            lang: 'en', gl: 'us' },
-  shein:          { domain: 'shein.com',         label: 'Shein',           lang: 'en', gl: 'us' },
-  amazon:         { domain: 'amazon.com',        label: 'Amazon',          lang: 'en', gl: 'us' },
+  flip:           { domain: 'flip.kz',         label: 'Flip.kz',         lang: 'ru', gl: 'ru' },
+  technodom:      { domain: 'technodom.com',    label: 'Technodom',       lang: 'ru', gl: 'ru' },
+  sulpak:         { domain: 'sulpak.kz',        label: 'Sulpak.kz',       lang: 'ru', gl: 'ru' },
+  mechta:         { domain: 'mechta.kz',        label: 'Mechta.kz',       lang: 'ru', gl: 'ru' },
+  arbuz:          { domain: 'arbuz.kz',         label: 'Arbuz.kz',        lang: 'ru', gl: 'ru' },
+  small:          { domain: 'small.kz',         label: 'Small.kz',        lang: 'ru', gl: 'ru' },
+  dns:            { domain: 'dns-shop.kz',      label: 'DNS Казахстан',   lang: 'ru', gl: 'ru' },
+  olx_kz:         { domain: 'olx.kz',          label: 'OLX.kz',          lang: 'ru', gl: 'ru' },
+  satu_kz:        { domain: 'satu.kz',         label: 'Satu.kz',         lang: 'ru', gl: 'ru' },
+  leroymerlin_kz: { domain: 'leroymerlin.kz',  label: 'Leroy Merlin KZ', lang: 'ru', gl: 'ru' },
+  aliexpress:     { domain: 'aliexpress.com',   label: 'AliExpress',      lang: 'en', gl: 'us' },
+  temu:           { domain: 'temu.com',         label: 'Temu',            lang: 'en', gl: 'us' },
+  shein:          { domain: 'shein.com',        label: 'Shein',           lang: 'en', gl: 'us' },
 }
 
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
+
+interface TaggedResult {
+  title: string; url: string; image: string
+  price: string; priceNum: number
+  rating: number; reviews: number; sourceKey: SourceKey
+}
 
 async function serpFetch(params: Record<string, string>): Promise<Record<string, unknown>> {
   try {
@@ -71,46 +64,25 @@ async function serpFetch(params: Record<string, string>): Promise<Record<string,
   } catch { return {} }
 }
 
-// Извлекаем цену из snippet или title
-function extractPrice(text: string): string | null {
-  const m = text.match(/[\d\s]+[₸₽$€]\s*[\d\s]*|[₸₽$€]\s*[\d\s,]+|\d[\d\s,]*\s*(?:тенге|руб|тг)/i)
-  return m ? m[0].trim() : null
-}
-
-interface TaggedResult {
-  title: string
-  url: string
-  image: string
-  price: string
-  priceNum: number
-  rating: number
-  reviews: number
-  sourceKey: SourceKey
-}
-
 async function searchSource(query: string, key: SourceKey): Promise<TaggedResult[]> {
   const cfg = SOURCE_CONFIG[key]
   const results: TaggedResult[] = []
 
-  // Сначала пробуем google_shopping
+  // Попытка 1: google_shopping без site: (фильтруем по домену сами)
   const shopData = await serpFetch({
     engine: 'google_shopping',
     q: query,
     hl: cfg.lang,
     gl: cfg.gl,
-    num: '5',
-    // Ограничиваем домен через google_domain trick + tbm
-    google_domain: cfg.lang === 'ru' ? 'google.ru' : 'google.com',
+    num: '8',
   })
 
-  const shopItems = (shopData.shopping_results as ShoppingResult[] | undefined) ?? []
-  // Фильтруем только результаты с нашего домена
-  const filtered = shopItems.filter(i => {
+  const shopItems = (shopData.shopping_results as SerpItem[] | undefined) ?? []
+  const domainKey = cfg.domain.split('.')[0]
+
+  shopItems.forEach(i => {
     const url = (i.product_link ?? i.link ?? i.source ?? '').toLowerCase()
-    return url.includes(cfg.domain.split('.')[0])
-  })
-
-  filtered.forEach(i => {
+    if (!url.includes(domainKey)) return
     results.push({
       title:    i.title ?? '',
       url:      i.product_link ?? i.link ?? '#',
@@ -123,8 +95,8 @@ async function searchSource(query: string, key: SourceKey): Promise<TaggedResult
     })
   })
 
-  // Если shopping дал мало — добавляем из органики
-  if (results.length < 3) {
+  // Попытка 2: органика с site: (работает надёжнее чем shopping+site:)
+  if (results.length < 2) {
     const orgData = await serpFetch({
       engine: 'google',
       q: `${query} site:${cfg.domain}`,
@@ -132,16 +104,15 @@ async function searchSource(query: string, key: SourceKey): Promise<TaggedResult
       gl: cfg.gl,
       num: '5',
     })
-
-    const organic = (orgData.organic_results as OrganicResult[] | undefined) ?? []
+    const organic = (orgData.organic_results as SerpItem[] | undefined) ?? []
     organic.forEach(i => {
-      if (!i.link?.includes(cfg.domain.split('.')[0])) return
-      const priceStr = i.price ?? extractPrice(`${i.title ?? ''} ${i.snippet ?? ''}`) ?? ''
+      const url = (i.link ?? '').toLowerCase()
+      if (!url.includes(domainKey)) return
       results.push({
         title:    i.title ?? '',
         url:      i.link ?? '#',
         image:    i.thumbnail ?? '',
-        price:    priceStr,
+        price:    i.price ?? '',
         priceNum: 0,
         rating:   i.rating ?? 0,
         reviews:  i.reviews ?? 0,
@@ -153,24 +124,18 @@ async function searchSource(query: string, key: SourceKey): Promise<TaggedResult
   return results.slice(0, 4)
 }
 
-export async function searchProductsApi(
-  query: string,
-  filters?: SearchFilters,
-): Promise<ApiSearchResult> {
-
+export async function searchProductsApi(query: string, filters?: SearchFilters): Promise<ApiSearchResult> {
   const enabledKeys = filters
     ? (Object.keys(filters.sources) as SourceKey[]).filter(k => filters.sources[k])
     : (Object.keys(SOURCE_CONFIG) as SourceKey[])
 
   if (!enabledKeys.length) throw new Error('Выберите хотя бы один источник поиска')
 
-  // Параллельно по каждому источнику
   const batches = await Promise.all(enabledKeys.map(key => searchSource(query, key)))
 
   // Интерлив — чередуем источники
   const interleaved: TaggedResult[] = []
-  const maxPerSource = 4
-  for (let i = 0; i < maxPerSource; i++) {
+  for (let i = 0; i < 4; i++) {
     for (const batch of batches) {
       if (batch[i]) interleaved.push(batch[i])
     }
@@ -179,9 +144,9 @@ export async function searchProductsApi(
   // Дедупликация
   const seen = new Set<string>()
   let deduped = interleaved.filter(r => {
-    const key = r.title.toLowerCase().slice(0, 50)
-    if (!key || seen.has(key)) return false
-    seen.add(key)
+    const k = r.title.toLowerCase().slice(0, 50)
+    if (!k || seen.has(k)) return false
+    seen.add(k)
     return true
   })
 
@@ -199,7 +164,6 @@ export async function searchProductsApi(
 
   const result = deduped.slice(0, 15)
 
-  // Лучшая цена
   let minPrice = Infinity, minIdx = 0
   result.forEach((r, i) => {
     if (r.priceNum > 0 && r.priceNum < minPrice) { minPrice = r.priceNum; minIdx = i }
@@ -224,12 +188,12 @@ export async function searchProductsApi(
   }))
 
   const reviews = result.slice(0, 6).map((r, i) => ({
-    id:       `rev-${i}`,
-    author:   AUTHOR_POOL[i % AUTHOR_POOL.length],
+    id: `rev-${i}`,
+    author: AUTHOR_POOL[i % AUTHOR_POOL.length],
     initials: INITIALS_POOL[i % INITIALS_POOL.length],
-    source:   SOURCE_CONFIG[r.sourceKey].label,
-    text:     `${r.title}${r.rating ? `. Рейтинг ${r.rating}★` : ''}${r.price ? `. Цена: ${r.price}` : ''}.`,
-    rating:   r.rating || 5,
+    source: SOURCE_CONFIG[r.sourceKey].label,
+    text: `${r.title}${r.rating ? `. Рейтинг ${r.rating}★` : ''}${r.price ? `. Цена: ${r.price}` : ''}.`,
+    rating: r.rating || 5,
   }))
 
   return { products, reviews }

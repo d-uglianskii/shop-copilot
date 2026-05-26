@@ -10,11 +10,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end()
 
   const db = sql()
-  const { userId } = req.query as Record<string, string>
+  const { userId, productId } = req.query as Record<string, string>
   if (!userId) return res.status(400).json({ error: 'userId required' })
 
   try {
-    // GET — список избранного
     if (req.method === 'GET') {
       const rows = await db`
         SELECT id, product, added_at FROM favorites
@@ -23,38 +22,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.json(rows.map(r => ({ id: r.id, product: r.product, addedAt: r.added_at })))
     }
 
-    // POST — добавить/убрать (toggle)
     if (req.method === 'POST') {
-      const { product } = req.body as { product: Record<string, unknown> }
+      let body = req.body
+      if (typeof body === 'string') { try { body = JSON.parse(body) } catch { /* */ } }
+      const product = (body as Record<string, unknown>)?.product as Record<string, unknown> | undefined
       if (!product?.id) return res.status(400).json({ error: 'product.id required' })
 
+      const pid = product.id as string
       const existing = await db`
-        SELECT id FROM favorites WHERE user_id = ${userId} AND product->>'id' = ${product.id as string} LIMIT 1
+        SELECT id FROM favorites WHERE user_id = ${userId} AND product->>'id' = ${pid} LIMIT 1
       `
       if (existing.length) {
         await db`DELETE FROM favorites WHERE id = ${existing[0].id as string}`
         return res.json({ action: 'removed' })
-      } else {
-        const favId = `fav_${Date.now()}`
-        const now = Date.now()
-        await db`
-          INSERT INTO favorites (id, user_id, product, added_at)
-          VALUES (${favId}, ${userId}, ${JSON.stringify(product)}, ${now})
-        `
-        return res.json({ action: 'added', id: favId, addedAt: now })
       }
+      const favId = `fav_${Date.now()}`
+      const now = Date.now()
+      await db`
+        INSERT INTO favorites (id, user_id, product, added_at)
+        VALUES (${favId}, ${userId}, ${JSON.stringify(product)}, ${now})
+      `
+      return res.json({ action: 'added', id: favId, addedAt: now })
     }
 
-    // DELETE — удалить конкретный
     if (req.method === 'DELETE') {
-      const { productId } = req.query as Record<string, string>
-      await db`DELETE FROM favorites WHERE user_id = ${userId} AND product->>'id' = ${productId}`
+      if (productId) {
+        await db`DELETE FROM favorites WHERE user_id = ${userId} AND product->>'id' = ${productId}`
+      }
       return res.json({ ok: true })
     }
 
     return res.status(405).end()
   } catch (e) {
-    console.error(e)
-    return res.status(500).json({ error: 'Ошибка сервера' })
+    console.error('[favorites API error]', e)
+    return res.status(500).json({ error: 'Ошибка сервера', detail: e instanceof Error ? e.message : String(e) })
   }
 }

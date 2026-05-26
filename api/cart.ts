@@ -10,11 +10,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end()
 
   const db = sql()
-  const { userId } = req.query as Record<string, string>
+  const { userId, id, all } = req.query as Record<string, string>
   if (!userId) return res.status(400).json({ error: 'userId required' })
 
   try {
-    // GET — вся корзина
     if (req.method === 'GET') {
       const rows = await db`
         SELECT id, product, quantity, added_at
@@ -22,21 +21,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ORDER BY added_at DESC
       `
       return res.json(rows.map(r => ({
-        id: r.id,
-        product: r.product,
-        quantity: r.quantity,
-        addedAt: r.added_at,
+        id: r.id, product: r.product,
+        quantity: r.quantity, addedAt: r.added_at,
       })))
     }
 
-    // POST — добавить (или увеличить quantity если уже есть)
     if (req.method === 'POST') {
-      const { product } = req.body as { product: Record<string, unknown> }
+      // Vercel может передать body как строку — парсим явно
+      let body = req.body
+      if (typeof body === 'string') {
+        try { body = JSON.parse(body) } catch { /* ignore */ }
+      }
+      const product = (body as Record<string, unknown>)?.product as Record<string, unknown> | undefined
       if (!product?.id) return res.status(400).json({ error: 'product.id required' })
 
+      const productId = product.id as string
       const existing = await db`
         SELECT id, quantity FROM cart
-        WHERE user_id = ${userId} AND product->>'id' = ${product.id as string}
+        WHERE user_id = ${userId} AND product->>'id' = ${productId}
         LIMIT 1
       `
       if (existing.length) {
@@ -45,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.json({ action: 'updated', id: existing[0].id, quantity: newQty })
       }
 
-      const cartId = `cart_${Date.now()}`
+      const cartId = `cart_${Date.now()}_${Math.random().toString(36).slice(2)}`
       const now = Date.now()
       await db`
         INSERT INTO cart (id, user_id, product, quantity, added_at)
@@ -54,10 +56,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.json({ action: 'added', id: cartId, quantity: 1, addedAt: now })
     }
 
-    // PATCH — изменить quantity
     if (req.method === 'PATCH') {
-      const { id } = req.query as Record<string, string>
-      const { quantity } = req.body as { quantity: number }
+      let body = req.body
+      if (typeof body === 'string') {
+        try { body = JSON.parse(body) } catch { /* ignore */ }
+      }
+      const quantity = (body as Record<string, unknown>)?.quantity as number
+      if (!id) return res.status(400).json({ error: 'id required' })
+
       if (quantity < 1) {
         await db`DELETE FROM cart WHERE id = ${id} AND user_id = ${userId}`
         return res.json({ action: 'removed' })
@@ -66,12 +72,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.json({ action: 'updated', quantity })
     }
 
-    // DELETE — удалить позицию или очистить всю корзину
     if (req.method === 'DELETE') {
-      const { id, all } = req.query as Record<string, string>
       if (all === 'true') {
         await db`DELETE FROM cart WHERE user_id = ${userId}`
-      } else {
+      } else if (id) {
         await db`DELETE FROM cart WHERE id = ${id} AND user_id = ${userId}`
       }
       return res.json({ ok: true })
@@ -79,7 +83,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(405).end()
   } catch (e) {
-    console.error(e)
-    return res.status(500).json({ error: 'Ошибка сервера' })
+    console.error('[cart API error]', e)
+    return res.status(500).json({
+      error: 'Ошибка сервера',
+      detail: e instanceof Error ? e.message : String(e)
+    })
   }
 }

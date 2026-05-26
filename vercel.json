@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/*.ts": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     { "source": "/serpapi/:path*", "destination": "/api/serpapi" }
   ]

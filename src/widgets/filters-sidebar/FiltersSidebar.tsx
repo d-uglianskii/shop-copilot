@@ -8,11 +8,11 @@ const SOURCE_LABELS: Record<SourceKey, string> = {
   mechta: 'Mechta.kz', arbuz: 'Arbuz.kz', small: 'Small.kz',
   dns: 'DNS Казахстан', olx_kz: 'OLX.kz', satu_kz: 'Satu.kz',
   leroymerlin_kz: 'Leroy Merlin KZ',
-  aliexpress: 'AliExpress', temu: 'Temu', shein: 'Shein', amazon: 'Amazon',
+  aliexpress: 'AliExpress', temu: 'Temu', shein: 'Shein',
 }
 
 const KZ_SOURCES:     SourceKey[] = ['flip','technodom','sulpak','mechta','arbuz','small','dns','olx_kz','satu_kz','leroymerlin_kz']
-const GLOBAL_SOURCES: SourceKey[] = ['aliexpress','temu','shein','amazon']
+const GLOBAL_SOURCES: SourceKey[] = ['aliexpress','temu','shein']
 
 const DELIVERY_OPTIONS = [
   { label: '⚡ Сегодня / 1 день', value: 1 },
@@ -83,7 +83,7 @@ export function FiltersSidebar() {
 
       <div className={styles.group}>
         <div className={styles.groupHeader}>
-          <h4 className={styles.groupTitle}>🌍 Международные</h4>
+          <h4 className={styles.groupTitle}>🌏 Китайские</h4>
           <button className={styles.toggleAll}
             onClick={() => toggleAll(GLOBAL_SOURCES, !GLOBAL_SOURCES.every(k => f.sources[k]))}>
             {GLOBAL_SOURCES.every(k => f.sources[k]) ? 'Снять' : 'Все'}

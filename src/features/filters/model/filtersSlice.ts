@@ -1,11 +1,9 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 
 export type SourceKey =
-  // Казахстанские
   | 'flip' | 'technodom' | 'sulpak' | 'mechta' | 'arbuz'
   | 'small' | 'dns' | 'olx_kz' | 'satu_kz' | 'leroymerlin_kz'
-  // Международные с доставкой в KZ
-  | 'aliexpress' | 'temu' | 'shein' | 'amazon'
+  | 'aliexpress' | 'temu' | 'shein'
 
 interface FiltersState {
   freeShipping: boolean
@@ -23,7 +21,7 @@ const initialState: FiltersState = {
   sources: {
     flip: true, technodom: true, sulpak: true, mechta: true, arbuz: true,
     small: true, dns: true, olx_kz: true, satu_kz: true, leroymerlin_kz: true,
-    aliexpress: true, temu: true, shein: true, amazon: true,
+    aliexpress: true, temu: true, shein: true,
   },
   maxPrice: 500000,
   minRating: 0,
