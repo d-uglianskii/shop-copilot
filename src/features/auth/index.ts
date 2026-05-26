@@ -1,3 +1,10 @@
-export { authActions, default as authReducer } from './model/authSlice'
+export {
+  authActions,
+  registerUser,
+  loginUser,
+  loadFavorites,
+  toggleFavorite,
+  removeFavorite,
+  default as authReducer,
+} from './model/authSlice'
 export type { User, FavoriteItem } from './model/authSlice'
-export { register, loginUser } from './model/authService'

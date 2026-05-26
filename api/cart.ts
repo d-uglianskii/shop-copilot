@@ -1,0 +1,85 @@
+import { neon } from '@neondatabase/serverless'
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+
+const sql = () => neon(process.env.DATABASE_URL!)
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  if (req.method === 'OPTIONS') return res.status(200).end()
+
+  const db = sql()
+  const { userId } = req.query as Record<string, string>
+  if (!userId) return res.status(400).json({ error: 'userId required' })
+
+  try {
+    // GET — вся корзина
+    if (req.method === 'GET') {
+      const rows = await db`
+        SELECT id, product, quantity, added_at
+        FROM cart WHERE user_id = ${userId}
+        ORDER BY added_at DESC
+      `
+      return res.json(rows.map(r => ({
+        id: r.id,
+        product: r.product,
+        quantity: r.quantity,
+        addedAt: r.added_at,
+      })))
+    }
+
+    // POST — добавить (или увеличить quantity если уже есть)
+    if (req.method === 'POST') {
+      const { product } = req.body as { product: Record<string, unknown> }
+      if (!product?.id) return res.status(400).json({ error: 'product.id required' })
+
+      const existing = await db`
+        SELECT id, quantity FROM cart
+        WHERE user_id = ${userId} AND product->>'id' = ${product.id as string}
+        LIMIT 1
+      `
+      if (existing.length) {
+        const newQty = (existing[0].quantity as number) + 1
+        await db`UPDATE cart SET quantity = ${newQty} WHERE id = ${existing[0].id as string}`
+        return res.json({ action: 'updated', id: existing[0].id, quantity: newQty })
+      }
+
+      const cartId = `cart_${Date.now()}`
+      const now = Date.now()
+      await db`
+        INSERT INTO cart (id, user_id, product, quantity, added_at)
+        VALUES (${cartId}, ${userId}, ${JSON.stringify(product)}, 1, ${now})
+      `
+      return res.json({ action: 'added', id: cartId, quantity: 1, addedAt: now })
+    }
+
+    // PATCH — изменить quantity
+    if (req.method === 'PATCH') {
+      const { id } = req.query as Record<string, string>
+      const { quantity } = req.body as { quantity: number }
+      if (quantity < 1) {
+        await db`DELETE FROM cart WHERE id = ${id} AND user_id = ${userId}`
+        return res.json({ action: 'removed' })
+      }
+      await db`UPDATE cart SET quantity = ${quantity} WHERE id = ${id} AND user_id = ${userId}`
+      return res.json({ action: 'updated', quantity })
+    }
+
+    // DELETE — удалить позицию или очистить всю корзину
+    if (req.method === 'DELETE') {
+      const { id, all } = req.query as Record<string, string>
+      if (all === 'true') {
+        await db`DELETE FROM cart WHERE user_id = ${userId}`
+      } else {
+        await db`DELETE FROM cart WHERE id = ${id} AND user_id = ${userId}`
+      }
+      return res.json({ ok: true })
+    }
+
+    return res.status(405).end()
+  } catch (e) {
+    console.error(e)
+    return res.status(500).json({ error: 'Ошибка сервера' })
+  }
+}

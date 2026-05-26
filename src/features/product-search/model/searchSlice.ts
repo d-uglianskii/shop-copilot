@@ -23,7 +23,7 @@ const initialState: SearchState = {
 export const fetchProducts = createAsyncThunk(
   'search/fetchProducts',
   async (query: string, { rejectWithValue, dispatch, getState }) => {
-    const steps = ['Ищем на Kaspi.kz...', 'Проверяем AliExpress и Temu...', 'Сравниваем цены...']
+    const steps = ['Ищем на казахстанских площадках...', 'Проверяем AliExpress и Temu...', 'Сравниваем цены...']
     let i = 0
     const timer = setInterval(() => {
       if (i < steps.length) dispatch(setLoadingStep(steps[i++]))

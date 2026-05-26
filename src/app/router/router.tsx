@@ -4,6 +4,7 @@ import { ResultsPage }   from '@/pages/results'
 import { ProfilePage }   from '@/pages/profile'
 import { TrendingPage }  from '@/pages/trending'
 import { RecurringPage } from '@/pages/recurring'
+import { CartPage }      from '@/pages/cart'
 
 export const router = createBrowserRouter([
   { path: '/',          element: <HomePage /> },
@@ -11,4 +12,5 @@ export const router = createBrowserRouter([
   { path: '/profile',   element: <ProfilePage /> },
   { path: '/trending',  element: <TrendingPage /> },
   { path: '/recurring', element: <RecurringPage /> },
+  { path: '/cart',      element: <CartPage /> },
 ])

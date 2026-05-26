@@ -35,7 +35,7 @@ export function HomePage() {
           </h1>
           <p className={styles.sub}>
             Описывайте своими словами — ShopCopilot найдёт лучшие варианты<br />
-            на Kaspi.kz, AliExpress, Temu, Flip.kz и других площадках
+            на Flip.kz, Technodom, Sulpak, Arbuz.kz, AliExpress и других
           </p>
           <div className={styles.badge}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#5B4FCF">

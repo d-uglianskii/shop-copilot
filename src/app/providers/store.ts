@@ -1,8 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit'
-import searchReducer   from '@/features/product-search/model/searchSlice'
-import { filtersReducer }   from '@/features/filters'
-import { authReducer }      from '@/features/auth'
-import { recurringReducer } from '@/features/recurring'
+import searchReducer    from '@/features/product-search/model/searchSlice'
+import { filtersReducer }    from '@/features/filters'
+import { authReducer }       from '@/features/auth'
+import { recurringReducer }  from '@/features/recurring'
+import { cartReducer }       from '@/features/cart'
 
 export const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ export const store = configureStore({
     filters:   filtersReducer,
     auth:      authReducer,
     recurring: recurringReducer,
+    cart:      cartReducer,
   },
 })
 

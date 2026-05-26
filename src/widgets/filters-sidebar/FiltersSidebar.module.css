@@ -30,3 +30,17 @@
   transition: all 0.15s;
 }
 .resetBtn:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+
+.groupHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.groupHeader .groupTitle { margin-bottom: 0; }
+.toggleAll {
+  background: none; border: none; font-size: 11px; color: #5B4FCF;
+  cursor: pointer; font-family: inherit; font-weight: 600; padding: 0;
+}
+.toggleAll:hover { text-decoration: underline; }
+.clearDelivery {
+  background: none; border: none; font-size: 11px; color: #9ca3af;
+  cursor: pointer; font-family: inherit; padding: 2px 0; margin-top: 4px;
+  text-decoration: underline;
+}
+.clearDelivery:hover { color: #5B4FCF; }

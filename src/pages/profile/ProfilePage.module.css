@@ -121,3 +121,4 @@
   display: flex; align-items: center; transition: all 0.15s;
 }
 .favRemoveBtn:hover { background: #fee2e2; }
+.favLoading { display: flex; justify-content: center; padding: 40px; }

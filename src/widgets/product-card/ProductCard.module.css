@@ -88,3 +88,32 @@
 }
 .favBtn:hover { border-color: #fca5a5; color: #ef4444; background: #fff5f5; }
 .favActive    { border-color: #fca5a5 !important; color: #ef4444 !important; background: #fff5f5 !important; }
+
+.delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  background: #f3f4f6;
+  border-radius: 8px;
+  padding: 5px 10px;
+  width: fit-content;
+}
+.deliveryExpress {
+  background: #dcfce7;
+  color: #15803d;
+}
+.deliveryEmoji { font-size: 14px; }
+
+.cartBtn {
+  display: flex; align-items: center; gap: 6px;
+  background: #5B4FCF; color: #fff; border: none;
+  border-radius: 8px; padding: 9px 16px;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: inherit; transition: all 0.15s;
+}
+.cartBtn:hover { background: #4a3fb8; }
+.cartBtnActive { background: #16a34a !important; }
+.cartBtnActive:hover { background: #15803d !important; }

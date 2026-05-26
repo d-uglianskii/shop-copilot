@@ -15,4 +15,5 @@ export interface Product {
   aiScore: number
   why: string[]
   prices: ProductPrice[]
+  deliveryDays: number | null  // null = неизвестно
 }

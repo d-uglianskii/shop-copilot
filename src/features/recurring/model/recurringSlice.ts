@@ -1,24 +1,10 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit'
+import { dbRecurring, type DbRecurringItem } from '@/shared/api/db'
 
 export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'quarterly'
 
-export interface RecurringItem {
-  id: string
-  name: string
-  query: string
+export interface RecurringItem extends DbRecurringItem {
   frequency: Frequency
-  lastBought: number | null
-  nextDue: number
-  emoji: string
-  note: string
-}
-
-interface RecurringState {
-  items: RecurringItem[]
-}
-
-const FREQ_DAYS: Record<Frequency, number> = {
-  weekly: 7, biweekly: 14, monthly: 30, quarterly: 90,
 }
 
 export const FREQ_LABELS: Record<Frequency, string> = {
@@ -28,55 +14,69 @@ export const FREQ_LABELS: Record<Frequency, string> = {
   quarterly: 'Раз в 3 месяца',
 }
 
-function calcNextDue(frequency: Frequency, lastBought: number | null): number {
-  const from = lastBought ?? Date.now()
-  return from + FREQ_DAYS[frequency] * 24 * 60 * 60 * 1000
+interface RecurringState {
+  items: RecurringItem[]
+  loading: boolean
 }
 
-function loadItems(): RecurringItem[] {
-  try {
-    return JSON.parse(localStorage.getItem('sc_recurring') ?? '[]') as RecurringItem[]
-  } catch { return [] }
-}
+// Thunks
+export const fetchRecurring = createAsyncThunk(
+  'recurring/fetch',
+  async (userId: string) => {
+    const items = await dbRecurring.getAll(userId)
+    return items as RecurringItem[]
+  }
+)
 
-function saveItems(items: RecurringItem[]) {
-  localStorage.setItem('sc_recurring', JSON.stringify(items))
-}
+export const addRecurring = createAsyncThunk(
+  'recurring/add',
+  async ({ userId, item }: { userId: string; item: Omit<RecurringItem, 'id' | 'lastBought' | 'nextDue'> }) => {
+    const created = await dbRecurring.add(userId, item)
+    return created as RecurringItem
+  }
+)
+
+export const markBought = createAsyncThunk(
+  'recurring/markBought',
+  async ({ userId, id }: { userId: string; id: string }) => {
+    const result = await dbRecurring.markBought(userId, id)
+    return { id, lastBought: result.lastBought, nextDue: result.nextDue }
+  }
+)
+
+export const deleteRecurring = createAsyncThunk(
+  'recurring/delete',
+  async ({ userId, id }: { userId: string; id: string }) => {
+    await dbRecurring.remove(userId, id)
+    return id
+  }
+)
 
 const recurringSlice = createSlice({
   name: 'recurring',
-  initialState: { items: loadItems() } as RecurringState,
+  initialState: { items: [], loading: false } as RecurringState,
   reducers: {
-    addItem(state, action: PayloadAction<Omit<RecurringItem, 'id' | 'lastBought' | 'nextDue'>>) {
-      const item: RecurringItem = {
-        ...action.payload,
-        id: `rec-${Date.now()}`,
-        lastBought: null,
-        nextDue: calcNextDue(action.payload.frequency, null),
-      }
-      state.items.unshift(item)
-      saveItems(state.items)
-    },
-    markBought(state, action: PayloadAction<string>) {
-      const item = state.items.find(i => i.id === action.payload)
-      if (item) {
-        item.lastBought = Date.now()
-        item.nextDue = calcNextDue(item.frequency, item.lastBought)
-        saveItems(state.items) // ← был пропущен
-      }
-    },
-    removeItem(state, action: PayloadAction<string>) {
-      state.items = state.items.filter(i => i.id !== action.payload)
-      saveItems(state.items)
-    },
-    updateFrequency(state, action: PayloadAction<{ id: string; frequency: Frequency }>) {
-      const item = state.items.find(i => i.id === action.payload.id)
-      if (item) {
-        item.frequency = action.payload.frequency
-        item.nextDue = calcNextDue(action.payload.frequency, item.lastBought)
-        saveItems(state.items)
-      }
-    },
+    clearItems(state) { state.items = [] },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchRecurring.pending,   (s) => { s.loading = true })
+      .addCase(fetchRecurring.fulfilled, (s, a) => { s.loading = false; s.items = a.payload })
+      .addCase(fetchRecurring.rejected,  (s) => { s.loading = false })
+
+      .addCase(addRecurring.fulfilled, (s, a) => { s.items.unshift(a.payload) })
+
+      .addCase(markBought.fulfilled, (s, a: PayloadAction<{ id: string; lastBought: number; nextDue: number }>) => {
+        const item = s.items.find(i => i.id === a.payload.id)
+        if (item) {
+          item.lastBought = a.payload.lastBought
+          item.nextDue    = a.payload.nextDue
+        }
+      })
+
+      .addCase(deleteRecurring.fulfilled, (s, a) => {
+        s.items = s.items.filter(i => i.id !== a.payload)
+      })
   },
 })
 
