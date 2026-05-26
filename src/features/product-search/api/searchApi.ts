@@ -104,8 +104,8 @@ export async function searchProductsApi(
 
   // Всегда запрашиваем больше — потом режем после фильтрации
   const [globalItems, kaspiItems, chineseItems] = await Promise.allSettled([
-    serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'kz', num: '10' }),
-    serpFetch({ engine: 'google_shopping', q: `${query} site:kaspi.kz`, hl: 'ru', gl: 'kz' }),
+    serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '10' }),
+    serpFetch({ engine: 'google_shopping', q: `${query} site:kaspi.kz`, hl: 'ru', gl: 'ru' }),
     serpFetch({
       engine: 'google_shopping',
       q: siteFilter
