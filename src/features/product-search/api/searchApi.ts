@@ -9,14 +9,11 @@ export interface SearchFilters {
   minRating: number; kazakhstanSeller: boolean; maxDeliveryDays: number | null
 }
 
-interface SerpShoppingItem {
+interface SerpItem {
   title?: string; price?: string; extracted_price?: number
   rating?: number; reviews?: number; source?: string
   link?: string; product_link?: string; thumbnail?: string
-}
-interface SerpOrganicItem {
-  title?: string; link?: string; snippet?: string; thumbnail?: string
-  price?: string; rating?: number; reviews?: number; source?: string
+  snippet?: string
 }
 interface ApiSearchResult { products: Product[]; reviews: Review[] }
 
@@ -42,9 +39,8 @@ const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
 interface TaggedResult {
-  title: string; url: string; image: string
-  price: string; priceNum: number
-  rating: number; reviews: number; sourceKey: SourceKey
+  title: string; url: string; image: string; price: string
+  priceNum: number; rating: number; reviews: number; sourceKey: SourceKey
 }
 
 async function fetchJSON(params: Record<string, string>): Promise<Record<string, unknown>> {
@@ -83,51 +79,64 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     results.push({ title, url, image, price, priceNum, rating, reviews, sourceKey: key })
   }
 
-  // KZ: органика с site: OR — самый надёжный способ
+  const promises: Promise<void>[] = []
+
+  // KZ: один запрос органики с site: OR — gl=ru, hl=ru
   if (kzEnabled.length) {
     const siteFilter = kzEnabled.map(k => `site:${SOURCE_CONFIG[k].domain}`).join(' OR ')
+    promises.push(
+      fetchJSON({ engine: 'google', q: `${query} (${siteFilter})`, hl: 'ru', gl: 'ru', num: '20' })
+        .then(data => {
+          const items = (data.organic_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            add(item.title ?? '', url, item.thumbnail ?? '', item.price ?? '',
+                0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
 
-    const [orgData, shopData] = await Promise.all([
-      fetchJSON({ engine: 'google', q: `${query} (${siteFilter})`, hl: 'ru', gl: 'ru', num: '20' }),
-      fetchJSON({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '30' }),
-    ])
-
-    // Органика
-    const organic = (orgData.organic_results as SerpOrganicItem[] | undefined) ?? []
-    for (const item of organic) {
-      const url = item.link ?? ''
-      const key = matchKey(url, item.source ?? '', kzEnabled)
-      if (!key) continue
-      const price = item.price ?? ''
-      add(item.title ?? '', url, item.thumbnail ?? '', price, 0, item.rating ?? 0, item.reviews ?? 0, key)
-    }
-
-    // Shopping (для тех KZ магазинов что есть в Google Shopping)
-    const shopItems = (shopData.shopping_results as SerpShoppingItem[] | undefined) ?? []
-    for (const item of shopItems) {
-      const url = item.product_link ?? item.link ?? ''
-      const key = matchKey(url, item.source ?? '', kzEnabled)
-      if (!key) continue
-      const price = item.price ?? (item.extracted_price
-        ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
-      add(item.title ?? '', url, item.thumbnail ?? '', price,
-          item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
-    }
+    // KZ shopping — русский запрос, русский регион
+    promises.push(
+      fetchJSON({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '20' })
+        .then(data => {
+          const items = (data.shopping_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.product_link ?? item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const price = item.price ?? (item.extracted_price
+              ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
+                item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
   }
 
-  // CN: shopping на английском
+  // CN: AliExpress и Temu — русский запрос работает лучше на en+us
   if (cnEnabled.length) {
-    const data = await fetchJSON({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '20' })
-    const items = (data.shopping_results as SerpShoppingItem[] | undefined) ?? []
-    for (const item of items) {
-      const url = item.product_link ?? item.link ?? ''
-      const key = matchKey(url, item.source ?? '', cnEnabled)
-      if (!key) continue
-      const price = item.price ?? (item.extracted_price ? `$${item.extracted_price.toFixed(2)}` : '')
-      add(item.title ?? '', url, item.thumbnail ?? '', price,
-          item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
-    }
+    // Пробуем и русский и английский
+    const enQuery = query // SerpAPI сам переводит для shopping
+    promises.push(
+      fetchJSON({ engine: 'google_shopping', q: enQuery, hl: 'en', gl: 'us', num: '20' })
+        .then(data => {
+          const items = (data.shopping_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.product_link ?? item.link ?? ''
+            const key = matchKey(url, item.source ?? '', cnEnabled)
+            if (!key) continue
+            const price = item.price ?? (item.extracted_price ? `$${item.extracted_price.toFixed(2)}` : '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
+                item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
   }
+
+  await Promise.all(promises)
 
   if (!results.length) throw new Error('Ничего не найдено. Попробуйте другой запрос.')
 
@@ -141,7 +150,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     })
   }
 
-  if (!filtered.length) throw new Error('Ничего не найдено. Попробуйте другой запрос.')
+  if (!filtered.length) throw new Error('Ничего не найдено.')
 
   const result = filtered.slice(0, 15)
   let minPrice = Infinity, minIdx = 0
