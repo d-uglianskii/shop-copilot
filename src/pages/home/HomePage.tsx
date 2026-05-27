@@ -34,14 +34,14 @@ export function HomePage() {
             Найдите нужный товар,<br />а не просто результаты поиска
           </h1>
           <p className={styles.sub}>
-            Описывайте своими словами — ShopCopilot найдёт лучшие варианты<br />
+            Описывайте своими словами — Almex AI Shopping найдёт лучшие варианты<br />
             на Flip.kz, Technodom, Sulpak, Arbuz.kz, AliExpress и других
           </p>
           <div className={styles.badge}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="#5B4FCF">
               <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
             </svg>
-            ShopCopilot
+            Almex AI Shopping
           </div>
           <div className={styles.searchWrap}>
             <SearchBar />

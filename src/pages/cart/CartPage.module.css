@@ -1,13 +1,13 @@
 .page { min-height: 100vh; background: #fafafa; }
-.container { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+.container { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
 
-.pageHeader { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; gap: 12px; }
-.title { font-size: 28px; font-weight: 800; color: #111; letter-spacing: -0.5px; }
+.pageHeader { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; gap: 12px; }
+.title { font-size: 26px; font-weight: 800; color: #111; letter-spacing: -0.5px; }
 .sub   { font-size: 14px; color: #9ca3af; margin-top: 4px; }
 .clearBtn {
   background: none; border: 1px solid #e5e7eb; border-radius: 8px;
-  padding: 8px 14px; font-size: 13px; color: #6b7280; cursor: pointer;
-  font-family: inherit; flex-shrink: 0; transition: all 0.15s;
+  padding: 8px 14px; font-size: 13px; color: #6b7280;
+  cursor: pointer; font-family: inherit; flex-shrink: 0; transition: all 0.15s;
 }
 .clearBtn:hover { background: #fff5f5; border-color: #fca5a5; color: #dc2626; }
 
@@ -30,65 +30,91 @@
 .layout {
   display: grid;
   grid-template-columns: 1fr 300px;
-  gap: 24px;
+  gap: 20px;
   align-items: start;
 }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
 
 /* Items */
-.itemsList { display: flex; flex-direction: column; gap: 12px; }
+.itemsList { display: flex; flex-direction: column; gap: 10px; }
 
 .cartItem {
-  display: flex; align-items: flex-start; gap: 16px;
-  background: #fff; border: 1px solid #f0f0f0; border-radius: 14px; padding: 16px;
+  display: flex; align-items: flex-start; gap: 14px;
+  background: #fff; border: 1px solid #f0f0f0; border-radius: 14px; padding: 14px;
   transition: box-shadow 0.15s;
 }
 .cartItem:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
 
 .itemImg {
-  width: 80px; height: 80px; object-fit: cover;
-  border-radius: 10px; flex-shrink: 0; background: #f9fafb;
+  width: 72px; height: 72px; object-fit: cover;
+  border-radius: 8px; flex-shrink: 0; background: #f9fafb;
 }
-.itemBody { flex: 1; min-width: 0; }
-.itemStore { font-size: 11px; color: #9ca3af; font-weight: 500; margin-bottom: 2px; }
-.itemName  { font-size: 14px; font-weight: 600; color: #111; line-height: 1.35; margin-bottom: 6px; }
-.itemPrice { font-size: 16px; font-weight: 700; color: #5B4FCF; }
-.itemDelivery { font-size: 12px; color: #6b7280; margin-top: 4px; }
+.itemBody  { flex: 1; min-width: 0; }
+.itemStore { font-size: 11px; color: #9ca3af; margin-bottom: 2px; }
+.itemName  { font-size: 14px; font-weight: 600; color: #111; line-height: 1.3; margin-bottom: 4px; }
+.itemPrice { font-size: 15px; font-weight: 700; color: #5B4FCF; }
+.itemDelivery { font-size: 12px; color: #6b7280; margin-top: 3px; }
 
-.itemRight { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+.itemRight { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
 
-.qtyControl { display: flex; align-items: center; gap: 10px; }
+.qtyControl { display: flex; align-items: center; gap: 8px; }
 .qtyBtn {
-  width: 28px; height: 28px; border-radius: 8px;
+  width: 28px; height: 28px; border-radius: 7px;
   border: 1px solid #e5e7eb; background: #fff; color: #374151;
   font-size: 16px; cursor: pointer; display: flex; align-items: center;
-  justify-content: center; font-family: inherit; line-height: 1;
-  transition: all 0.15s;
+  justify-content: center; font-family: inherit; transition: all 0.15s;
 }
-.qtyBtn:hover { background: #f3f4f6; border-color: #d1d5db; }
-.qtyNum { font-size: 15px; font-weight: 700; min-width: 20px; text-align: center; }
+.qtyBtn:hover { background: #f3f4f6; }
+.qtyNum { font-size: 15px; font-weight: 700; min-width: 18px; text-align: center; }
 
 .removeBtn {
   border: none; background: none; cursor: pointer; color: #d1d5db;
-  padding: 6px; border-radius: 6px; display: flex; transition: color 0.15s;
+  padding: 5px; border-radius: 6px; display: flex; transition: color 0.15s;
 }
 .removeBtn:hover { color: #ef4444; }
 
 /* Summary */
 .summary {
   background: #fff; border: 1px solid #f0f0f0; border-radius: 16px;
-  padding: 24px; position: sticky; top: 80px;
+  padding: 20px; position: sticky; top: 80px;
+  display: flex; flex-direction: column; gap: 16px;
 }
-.summaryTitle { font-size: 18px; font-weight: 700; color: #111; margin-bottom: 16px; }
-.summaryRows  { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.summaryRow   { display: flex; justify-content: space-between; font-size: 14px; color: #374151; }
-.summaryRow strong { color: #111; font-size: 18px; }
-.summaryNote  { font-size: 12px; color: #9ca3af; line-height: 1.5; margin-bottom: 16px; }
-.summaryLinks { display: flex; flex-direction: column; gap: 6px; }
-.summaryLink {
+.summaryTitle { font-size: 18px; font-weight: 700; color: #111; }
+
+.summaryRows  { display: flex; flex-direction: column; gap: 8px; }
+.summaryRow   { display: flex; justify-content: space-between; font-size: 14px; color: #6b7280; }
+.summaryTotal { font-size: 16px; color: #111; padding-top: 8px; border-top: 1px solid #f0f0f0; margin-top: 4px; }
+.summaryTotal strong { font-size: 20px; color: #5B4FCF; }
+
+/* Checkout */
+.checkoutBtn {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #5B4FCF; color: #fff; border: none; border-radius: 12px;
+  padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer;
+  font-family: inherit; transition: background 0.15s, transform 0.1s;
+}
+.checkoutBtn:hover  { background: #4a3fb8; }
+.checkoutBtn:active { transform: scale(0.98); }
+
+.checkoutDone {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #dcfce7; color: #15803d; border-radius: 12px;
+  padding: 14px; font-size: 14px; font-weight: 600;
+}
+
+.checkoutNote {
+  font-size: 12px; color: #9ca3af; text-align: center; line-height: 1.5;
+  margin-top: -4px;
+}
+
+/* Store links */
+.storeLinks { display: flex; flex-direction: column; gap: 6px; }
+.storeLink {
   display: flex; align-items: center; gap: 6px;
   font-size: 12px; color: #5B4FCF; text-decoration: none;
-  padding: 6px 8px; border-radius: 8px; background: #f5f3ff;
-  transition: background 0.15s; line-height: 1.4;
+  padding: 8px 10px; border-radius: 8px; background: #f5f3ff;
+  transition: background 0.15s;
 }
-.summaryLink:hover { background: #ede9fe; }
+.storeLink:hover { background: #ede9fe; }
+.storeLink span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.storeLinkBrand { font-size: 11px; color: #9ca3af; flex-shrink: 0; }

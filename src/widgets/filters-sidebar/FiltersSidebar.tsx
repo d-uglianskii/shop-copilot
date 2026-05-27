@@ -8,11 +8,11 @@ const SOURCE_LABELS: Record<SourceKey, string> = {
   mechta: 'Mechta.kz', arbuz: 'Arbuz.kz', small: 'Small.kz',
   dns: 'DNS Казахстан', olx_kz: 'OLX.kz', satu_kz: 'Satu.kz',
   leroymerlin_kz: 'Leroy Merlin KZ',
-  aliexpress: 'AliExpress', temu: 'Temu', shein: 'Shein',
+  aliexpress: 'AliExpress', temu: 'Temu',
 }
 
-const KZ_SOURCES:     SourceKey[] = ['flip','technodom','sulpak','mechta','arbuz','small','dns','olx_kz','satu_kz','leroymerlin_kz']
-const GLOBAL_SOURCES: SourceKey[] = ['aliexpress','temu','shein']
+const KZ_SOURCES:  SourceKey[] = ['flip','technodom','sulpak','mechta','arbuz','small','dns','olx_kz','satu_kz','leroymerlin_kz']
+const CN_SOURCES:  SourceKey[] = ['aliexpress','temu']
 
 const DELIVERY_OPTIONS = [
   { label: '⚡ Сегодня / 1 день', value: 1 },
@@ -24,7 +24,6 @@ const DELIVERY_OPTIONS = [
 export function FiltersSidebar() {
   const dispatch = useAppDispatch()
   const f = useAppSelector((s) => s.filters)
-
   const toggleAll = (keys: SourceKey[], on: boolean) =>
     keys.forEach(k => { if (f.sources[k] !== on) dispatch(filtersActions.toggleSource(k)) })
 
@@ -43,90 +42,70 @@ export function FiltersSidebar() {
           </label>
         ))}
         {f.maxDeliveryDays !== null && (
-          <button className={styles.clearDelivery}
-            onClick={() => dispatch(filtersActions.setMaxDeliveryDays(null))}>
+          <button className={styles.clearDelivery} onClick={() => dispatch(filtersActions.setMaxDeliveryDays(null))}>
             Сбросить срок
           </button>
         )}
       </div>
-
       <div className={styles.divider} />
-
       <div className={styles.group}>
         <label className={styles.item}>
-          <input type="checkbox" checked={f.inStock}
-            onChange={() => dispatch(filtersActions.toggleInStock())} />
+          <input type="checkbox" checked={f.inStock} onChange={() => dispatch(filtersActions.toggleInStock())} />
           В наличии
         </label>
       </div>
-
       <div className={styles.divider} />
-
       <div className={styles.group}>
         <div className={styles.groupHeader}>
           <h4 className={styles.groupTitle}>🇰🇿 Казахстанские</h4>
-          <button className={styles.toggleAll}
-            onClick={() => toggleAll(KZ_SOURCES, !KZ_SOURCES.every(k => f.sources[k]))}>
+          <button className={styles.toggleAll} onClick={() => toggleAll(KZ_SOURCES, !KZ_SOURCES.every(k => f.sources[k]))}>
             {KZ_SOURCES.every(k => f.sources[k]) ? 'Снять' : 'Все'}
           </button>
         </div>
         {KZ_SOURCES.map(key => (
           <label className={styles.item} key={key}>
-            <input type="checkbox" checked={f.sources[key]}
-              onChange={() => dispatch(filtersActions.toggleSource(key))} />
+            <input type="checkbox" checked={f.sources[key]} onChange={() => dispatch(filtersActions.toggleSource(key))} />
             {SOURCE_LABELS[key]}
           </label>
         ))}
       </div>
-
       <div className={styles.divider} />
-
       <div className={styles.group}>
         <div className={styles.groupHeader}>
           <h4 className={styles.groupTitle}>🌏 Китайские</h4>
-          <button className={styles.toggleAll}
-            onClick={() => toggleAll(GLOBAL_SOURCES, !GLOBAL_SOURCES.every(k => f.sources[k]))}>
-            {GLOBAL_SOURCES.every(k => f.sources[k]) ? 'Снять' : 'Все'}
+          <button className={styles.toggleAll} onClick={() => toggleAll(CN_SOURCES, !CN_SOURCES.every(k => f.sources[k]))}>
+            {CN_SOURCES.every(k => f.sources[k]) ? 'Снять' : 'Все'}
           </button>
         </div>
-        {GLOBAL_SOURCES.map(key => (
+        {CN_SOURCES.map(key => (
           <label className={styles.item} key={key}>
-            <input type="checkbox" checked={f.sources[key]}
-              onChange={() => dispatch(filtersActions.toggleSource(key))} />
+            <input type="checkbox" checked={f.sources[key]} onChange={() => dispatch(filtersActions.toggleSource(key))} />
             {SOURCE_LABELS[key]}
           </label>
         ))}
       </div>
-
       <div className={styles.divider} />
-
       <div className={styles.group}>
         <h4 className={styles.groupTitle}>Цена, ₸</h4>
         <div className={styles.rangeWrap}>
           <input type="range" min={0} max={500000} step={5000} value={f.maxPrice}
-            onChange={e => dispatch(filtersActions.setMaxPrice(Number(e.target.value)))}
-            className={styles.range} />
+            onChange={e => dispatch(filtersActions.setMaxPrice(Number(e.target.value)))} className={styles.range} />
           <div className={styles.rangeLabels}>
-            <span>₸0</span>
-            <span>₸{f.maxPrice.toLocaleString('ru-KZ')}</span>
+            <span>₸0</span><span>₸{f.maxPrice.toLocaleString('ru-KZ')}</span>
           </div>
         </div>
       </div>
-
       <div className={styles.divider} />
-
       <div className={styles.group}>
         <h4 className={styles.groupTitle}>Рейтинг</h4>
         {[4, 3].map(stars => (
           <label className={styles.item} key={stars}>
-            <input type="radio" name="minRating"
-              checked={f.minRating === stars}
+            <input type="radio" name="minRating" checked={f.minRating === stars}
               onChange={() => dispatch(filtersActions.setMinRating(f.minRating === stars ? 0 : stars))} />
             {'★'.repeat(stars)} и выше
           </label>
         ))}
       </div>
-
       <div className={styles.divider} />
       <button className={styles.resetBtn} onClick={() => dispatch(filtersActions.resetFilters())}>
         Сбросить все фильтры

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/app/providers/hooks'
 import { fetchCart, updateQuantity, removeFromCart, clearCart } from '@/features/cart'
@@ -12,20 +12,28 @@ export function CartPage() {
   const navigate = useNavigate()
   const user     = useAppSelector((s) => s.auth.user)
   const { items, loading } = useAppSelector((s) => s.cart)
+  const [checkoutDone, setCheckoutDone] = useState(false)
 
   useEffect(() => {
     if (user) dispatch(fetchCart(user.id))
   }, [user, dispatch])
 
   const total = items.reduce((sum, item) => {
-    const raw = item.product.prices[0]?.price ?? ''
-    const num = parseFloat(raw.replace(/[^\d.]/g, ''))
+    const num = parseFloat((item.product.prices[0]?.price ?? '').replace(/[^\d.]/g, ''))
     return sum + (isNaN(num) ? 0 : num * item.quantity)
   }, 0)
 
-  const totalStr = total > 0
-    ? `₸${Math.round(total).toLocaleString('ru-KZ')}`
-    : null
+  const totalStr = total > 0 ? `₸${Math.round(total).toLocaleString('ru-KZ')}` : null
+  const itemsCount = items.reduce((s, i) => s + i.quantity, 0)
+
+  const handleCheckout = () => {
+    // Открываем каждый товар в новой вкладке
+    items.forEach(item => {
+      const url = item.product.prices[0]?.url
+      if (url && url !== '#') window.open(url, '_blank')
+    })
+    setCheckoutDone(true)
+  }
 
   if (!user) {
     return (
@@ -51,11 +59,13 @@ export function CartPage() {
         <div className={styles.pageHeader}>
           <div>
             <h1 className={styles.title}>Корзина</h1>
-            <p className={styles.sub}>{items.length === 0 ? 'Пусто' : `${items.length} ${plural(items.length, 'товар', 'товара', 'товаров')}`}</p>
+            <p className={styles.sub}>
+              {items.length === 0 ? 'Пусто' : `${itemsCount} ${plural(itemsCount, 'товар', 'товара', 'товаров')}`}
+            </p>
           </div>
           {items.length > 0 && (
             <button className={styles.clearBtn} onClick={() => dispatch(clearCart(user.id))}>
-              Очистить корзину
+              Очистить
             </button>
           )}
         </div>
@@ -73,24 +83,27 @@ export function CartPage() {
 
         {!loading && items.length > 0 && (
           <div className={styles.layout}>
+            {/* Список товаров */}
             <div className={styles.itemsList}>
               {items.map(item => {
                 const price = item.product.prices[0]
                 return (
                   <div key={item.id} className={styles.cartItem}>
                     {item.product.image && (
-                      <img src={item.product.image} alt={item.product.name} className={styles.itemImg}
+                      <img src={item.product.image} alt={item.product.name}
+                        className={styles.itemImg}
                         onError={e => { e.currentTarget.style.display = 'none' }} />
                     )}
                     <div className={styles.itemBody}>
                       <div className={styles.itemStore}>{item.product.brand}</div>
                       <h3 className={styles.itemName}>{item.product.name}</h3>
-                      {price && (
-                        <div className={styles.itemPrice}>{price.price}</div>
-                      )}
+                      {price && <div className={styles.itemPrice}>{price.price}</div>}
                       {item.product.deliveryDays && (
                         <div className={styles.itemDelivery}>
-                          {item.product.deliveryDays === 1 ? '⚡' : '📍'} Доставка {item.product.deliveryDays === 1 ? 'за 1 день' : `~${item.product.deliveryDays} дней`}
+                          {item.product.deliveryDays === 1 ? '⚡' : '📍'}
+                          {' '}Доставка {item.product.deliveryDays === 1
+                            ? 'за 1 день'
+                            : `~${item.product.deliveryDays} дней`}
                         </div>
                       )}
                     </div>
@@ -111,8 +124,7 @@ export function CartPage() {
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <polyline points="3 6 5 6 21 6"/>
                           <path d="M19 6l-1 14H6L5 6"/>
-                          <path d="M10 11v6M14 11v6"/>
-                          <path d="M9 6V4h6v2"/>
+                          <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
                         </svg>
                       </button>
                     </div>
@@ -124,33 +136,59 @@ export function CartPage() {
             {/* Итог */}
             <div className={styles.summary}>
               <h3 className={styles.summaryTitle}>Итого</h3>
+
               <div className={styles.summaryRows}>
                 <div className={styles.summaryRow}>
                   <span>Товаров</span>
-                  <span>{items.reduce((s, i) => s + i.quantity, 0)} шт.</span>
+                  <span>{itemsCount} шт.</span>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Магазинов</span>
+                  <span>{new Set(items.map(i => i.product.brand)).size}</span>
                 </div>
                 {totalStr && (
-                  <div className={styles.summaryRow}>
+                  <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
                     <span>Сумма</span>
                     <strong>{totalStr}</strong>
                   </div>
                 )}
               </div>
-              <p className={styles.summaryNote}>
-                Оформить заказ можно на сайте магазина. Нажмите на товар чтобы перейти.
+
+              {/* Кнопка оформления */}
+              {checkoutDone ? (
+                <div className={styles.checkoutDone}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  Магазины открыты в новых вкладках
+                </div>
+              ) : (
+                <button className={styles.checkoutBtn} onClick={handleCheckout}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M5 12h14M12 5l7 7-7 7"/>
+                  </svg>
+                  Оформить заказ
+                </button>
+              )}
+
+              <p className={styles.checkoutNote}>
+                Товары из разных магазинов — каждый откроется в отдельной вкладке
               </p>
-              <div className={styles.summaryLinks}>
+
+              {/* Прямые ссылки на каждый товар */}
+              <div className={styles.storeLinks}>
                 {items.map(item => {
                   const price = item.product.prices[0]
                   if (!price?.url || price.url === '#') return null
                   return (
                     <a key={item.id} href={price.url} target="_blank" rel="noopener noreferrer"
-                      className={styles.summaryLink}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      className={styles.storeLink}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
                         <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
                       </svg>
-                      {item.product.name.slice(0, 30)}{item.product.name.length > 30 ? '…' : ''} → {item.product.brand}
+                      <span>{item.product.name.slice(0, 28)}{item.product.name.length > 28 ? '…' : ''}</span>
+                      <span className={styles.storeLinkBrand}>{item.product.brand}</span>
                     </a>
                   )
                 })}

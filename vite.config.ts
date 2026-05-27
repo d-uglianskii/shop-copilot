@@ -11,8 +11,8 @@ export default defineConfig({
       devOptions: { enabled: false },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
-        name: 'ShopCopilot',
-        short_name: 'ShopCopilot',
+        name: 'Almex AI Shopping',
+        short_name: 'Almex AI Shopping',
         description: 'AI-помощник для поиска товаров по всем маркетплейсам',
         theme_color: '#5B4FCF',
         background_color: '#ffffff',

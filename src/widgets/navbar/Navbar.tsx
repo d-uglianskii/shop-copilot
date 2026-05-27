@@ -43,7 +43,7 @@ export function Navbar() {
       <nav className={styles.nav}>
         <Link to="/" className={styles.logo} onClick={close}>
           <LogoIcon />
-          ShopCopilot
+          Almex AI Shopping
         </Link>
 
         <div className={styles.links}>

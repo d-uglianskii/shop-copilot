@@ -57,7 +57,7 @@ export function AuthModal() {
               <path d="M11 9V7a6 6 0 0112 0v2" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none"/>
             </svg>
           </div>
-          ShopCopilot
+          Almex AI Shopping
         </div>
 
         <div className={styles.tabs}>
