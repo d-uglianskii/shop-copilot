@@ -87,7 +87,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
   if (kzEnabled.length) {
     const siteFilter = kzEnabled.map(k => `site:${SOURCE_CONFIG[k].domain}`).join(' OR ')
     const orgData = await fetchJSON({
-      engine: 'google', q: `${query} (${siteFilter})`,
+      engine: 'google', q: `купить ${query} (${siteFilter})`,
       hl: 'ru', gl: 'ru', num: '20',
     })
     const organic = (orgData.organic_results as SerpOrganicItem[] | undefined) ?? []
