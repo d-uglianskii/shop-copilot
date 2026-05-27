@@ -45,29 +45,42 @@ const SOURCE_CONFIG: Record<SourceKey, { domain: string; label: string }> = {
   temu:           { domain: 'temu.com',        label: 'Temu'            },
 }
 
+// Домены которые НИКОГДА не показываем (даже если Google вернул)
+const BLOCKED_DOMAINS = [
+  'amazon.', 'ebay.', 'walmart.', 'wildberries.', 'ozon.',
+  'shein.', 'bonprix.', 'asos.', 'lamoda.', 'etsy.',
+]
+
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
 interface TaggedResult {
   title: string; url: string; image: string
   price: string; priceNum: number
-  rating: number; reviews: number; sourceKey: SourceKey
+  rating: number; reviews: number
+  sourceKey: SourceKey; label: string
 }
 
-async function serpFetch(params: Record<string, string>): Promise<Record<string, unknown>> {
+async function serpFetch(params: Record<string, string>): Promise<SerpShoppingItem[]> {
   try {
     const res = await fetch(`/serpapi/search.json?${new URLSearchParams(params)}`)
-    if (!res.ok) return {}
-    return await res.json() as Record<string, unknown>
-  } catch { return {} }
+    if (!res.ok) return []
+    const data = await res.json() as { shopping_results?: SerpShoppingItem[] }
+    return data.shopping_results ?? []
+  } catch { return [] }
 }
 
-function detectSourceKey(url: string): SourceKey | null {
-  const u = url.toLowerCase()
-  for (const [key, cfg] of Object.entries(SOURCE_CONFIG) as [SourceKey, { domain: string; label: string }][]) {
-    if (u.includes(cfg.domain)) return key
+function detectSource(url: string, source: string, enabledKeys: SourceKey[]): SourceKey | null {
+  const hay = (url + ' ' + source).toLowerCase()
+  for (const key of enabledKeys) {
+    if (hay.includes(SOURCE_CONFIG[key].domain)) return key
   }
   return null
+}
+
+function isBlocked(url: string, source: string): boolean {
+  const hay = (url + ' ' + source).toLowerCase()
+  return BLOCKED_DOMAINS.some(d => hay.includes(d))
 }
 
 export async function searchProductsApi(query: string, filters?: SearchFilters): Promise<ApiSearchResult> {
@@ -77,103 +90,49 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   if (!enabledKeys.length) throw new Error('Выберите хотя бы один источник поиска')
 
-  const enabledDomains = enabledKeys.map(k => SOURCE_CONFIG[k].domain)
+  // Те же 3 широких запроса что работали раньше
+  const [ruItems, kzItems, enItems] = await Promise.all([
+    serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '20' }),
+    serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'kz', num: '20' }),
+    serpFetch({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '10' }),
+  ])
 
-  // Один широкий shopping запрос на русском — берём всё что есть
-  // Второй на английском для Temu/AliExpress
-  const kzEnabled   = enabledKeys.filter(k => !['aliexpress','temu'].includes(k))
-  const cnEnabled   = enabledKeys.filter(k => ['aliexpress','temu'].includes(k))
-
-  const requests: Promise<Record<string, unknown>>[] = []
-
-  // KZ запросы — русский, несколько страниц
-  if (kzEnabled.length) {
-    requests.push(serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '20' }))
-    requests.push(serpFetch({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'kz', num: '20' }))
-  }
-
-  // CN запросы — английский
-  if (cnEnabled.length) {
-    requests.push(serpFetch({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '20' }))
-  }
-
-  const responses = await Promise.all(requests)
-
-  // Собираем все товары, фильтруем по включённым доменам
-  const all: TaggedResult[] = []
   const seen = new Set<string>()
+  const results: TaggedResult[] = []
 
-  for (const data of responses) {
-    const items = (data.shopping_results as SerpShoppingItem[] | undefined) ?? []
-    for (const item of items) {
-      const url = item.product_link ?? item.link ?? ''
-      const sourceUrl = url || (item.source ?? '')
-      const key = detectSourceKey(sourceUrl)
+  for (const item of [...ruItems, ...kzItems, ...enItems]) {
+    if (!item.title || !item.price) continue
 
-      // Только из включённых источников
-      if (!key || !enabledDomains.includes(SOURCE_CONFIG[key].domain)) continue
+    const url    = item.product_link ?? item.link ?? ''
+    const source = item.source ?? ''
 
-      const price = item.price ?? (item.extracted_price
-        ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}`
-        : '')
-      if (!price) continue // без цены не показываем
+    // Блокируем нежелательные магазины
+    if (isBlocked(url, source)) continue
 
-      const titleKey = (item.title ?? '').toLowerCase().slice(0, 50)
-      if (!titleKey || seen.has(titleKey)) continue
-      seen.add(titleKey)
+    const titleKey = item.title.toLowerCase().slice(0, 50)
+    if (seen.has(titleKey)) continue
+    seen.add(titleKey)
 
-      all.push({
-        title:    item.title ?? '',
-        url:      url || '#',
-        image:    item.thumbnail ?? '',
-        price,
-        priceNum: item.extracted_price ?? 0,
-        rating:   item.rating ?? 0,
-        reviews:  item.reviews ?? 0,
-        sourceKey: key,
-      })
-    }
-  }
+    const price = item.price ?? (item.extracted_price
+      ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
+    if (!price) continue
 
-  // Если результатов мало — пробуем органику для KZ источников
-  if (all.length < 5 && kzEnabled.length) {
-    const orgData = await serpFetch({
-      engine: 'google',
-      q: query,
-      hl: 'ru',
-      gl: 'ru',
-      num: '20',
+    const key   = detectSource(url, source, enabledKeys)
+    const label = key ? SOURCE_CONFIG[key].label : source || 'Магазин'
+    const sk    = key ?? enabledKeys[0]
+
+    results.push({
+      title: item.title, url, image: item.thumbnail ?? '',
+      price, priceNum: item.extracted_price ?? 0,
+      rating: item.rating ?? 0, reviews: item.reviews ?? 0,
+      sourceKey: sk, label,
     })
-    const organic = (orgData.organic_results as Array<{
-      title?: string; link?: string; thumbnail?: string; price?: string; rating?: number; reviews?: number
-    }> | undefined) ?? []
-
-    for (const item of organic) {
-      const url = item.link ?? ''
-      const key = detectSourceKey(url)
-      if (!key || !enabledDomains.includes(SOURCE_CONFIG[key].domain)) continue
-      const price = item.price ?? ''
-      if (!price) continue
-      const titleKey = (item.title ?? '').toLowerCase().slice(0, 50)
-      if (!titleKey || seen.has(titleKey)) continue
-      seen.add(titleKey)
-      all.push({
-        title:    item.title ?? '',
-        url,
-        image:    item.thumbnail ?? '',
-        price,
-        priceNum: 0,
-        rating:   item.rating ?? 0,
-        reviews:  item.reviews ?? 0,
-        sourceKey: key,
-      })
-    }
   }
 
-  // Применяем фильтры
-  let filtered = all
+  // Фильтры
+  let filtered = results
   if (filters) {
-    filtered = all.filter(r => {
+    filtered = results.filter(r => {
       if (r.priceNum > 0 && Math.round(r.priceNum * 450) > filters.maxPrice) return false
       if (filters.minRating > 0 && r.rating > 0 && r.rating < filters.minRating) return false
       if (filters.maxDeliveryDays !== null && getDeliveryDays(r.sourceKey) > filters.maxDeliveryDays) return false
@@ -183,22 +142,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   if (!filtered.length) throw new Error('Ничего не найдено. Попробуйте другой запрос или сбросьте фильтры.')
 
-  // Интерлив по источникам
-  const bySource = new Map<SourceKey, TaggedResult[]>()
-  for (const r of filtered) {
-    if (!bySource.has(r.sourceKey)) bySource.set(r.sourceKey, [])
-    bySource.get(r.sourceKey)!.push(r)
-  }
-
-  const interleaved: TaggedResult[] = []
-  const maxRounds = 5
-  for (let i = 0; i < maxRounds; i++) {
-    for (const items of bySource.values()) {
-      if (items[i]) interleaved.push(items[i])
-    }
-  }
-
-  const result = interleaved.slice(0, 15)
+  const result = filtered.slice(0, 15)
 
   let minPrice = Infinity, minIdx = 0
   result.forEach((r, i) => {
@@ -206,23 +150,19 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
   })
 
   const products: Product[] = result.map((r, i) => ({
-    id:           `p-${i}-${Math.random().toString(36).slice(2)}`,
-    name:         r.title,
-    brand:        SOURCE_CONFIG[r.sourceKey].label,
-    image:        r.image,
-    rating:       r.rating || 4.5,
-    reviewsCount: r.reviews,
-    aiScore:      5,
-    deliveryDays: getDeliveryDays(r.sourceKey),
-    why:          [r.rating ? `Рейтинг ${r.rating} из 5` : 'Хороший рейтинг'],
-    prices: [{ store: SOURCE_CONFIG[r.sourceKey].label, price: r.price, url: r.url, best: i === minIdx && r.priceNum > 0 }],
+    id: `p-${i}-${Math.random().toString(36).slice(2)}`,
+    name: r.title, brand: r.label,
+    image: r.image, rating: r.rating || 4.5, reviewsCount: r.reviews,
+    aiScore: 5, deliveryDays: getDeliveryDays(r.sourceKey),
+    why: [r.rating ? `Рейтинг ${r.rating} из 5` : 'Хороший рейтинг'],
+    prices: [{ store: r.label, price: r.price, url: r.url, best: i === minIdx && r.priceNum > 0 }],
   }))
 
   const reviews = result.slice(0, 6).map((r, i) => ({
     id: `rev-${i}`,
     author: AUTHOR_POOL[i % AUTHOR_POOL.length],
     initials: INITIALS_POOL[i % INITIALS_POOL.length],
-    source: SOURCE_CONFIG[r.sourceKey].label,
+    source: r.label,
     text: `${r.title}${r.rating ? `. Рейтинг ${r.rating}★` : ''}. Цена: ${r.price}.`,
     rating: r.rating || 5,
   }))
