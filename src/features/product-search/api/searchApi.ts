@@ -3,37 +3,10 @@ import type { Review } from '@/entities/review'
 import type { SourceKey } from '@/features/filters'
 import { getDeliveryDays } from '@/shared/lib/deliveryDays'
 
-// Извлекаем цену из snippet органики
-function extractPriceFromSnippet(snippet: string): string {
-  // Ищем паттерны цен в тексте
-  const patterns = [
-    /(\d[\d\s]{2,})\s*[₸тТ](?:енге|г)?/,
-    /[₸]\s*(\d[\d\s]{2,})/,
-    /(\d[\d\s]{2,})\s*руб/i,
-    /цена[:\s]+(\d[\d\s]{2,})/i,
-    /от\s+(\d[\d\s]{2,})/i,
-    /(\d{4,})/,
-  ]
-  for (const p of patterns) {
-    const m = snippet.match(p)
-    if (m) {
-      const num = parseInt((m[1] || m[0]).replace(/\s/g, ''))
-      if (num >= 1000 && num <= 99999999) {
-        // Если число маленькое (< 50000) — скорее всего в рублях, конвертируем в тенге
-        const tenge = num < 50000 ? Math.round(num * 5.5) : num
-        return `₸${tenge.toLocaleString('ru-KZ')}`
-      }
-    }
-  }
-  return ''
-}
+
 
 // Картинка с Unsplash по ключевым словам
-function unsplashImage(query: string): string {
-  // Используем picsum.photos с детерминированным seed по запросу
-  const seed = Math.abs(query.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 1000
-  return `https://picsum.photos/seed/${seed}/400/300`
-}
+
 
 
 export interface SearchFilters {
@@ -125,8 +98,8 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
             const url = item.link ?? ''
             const key = matchKey(url, item.source ?? '', kzEnabled)
             if (!key) continue
-            const orgPrice = item.price || extractPriceFromSnippet(item.snippet ?? '')
-          const orgImage = item.thumbnail || unsplashImage(query)
+            const orgPrice = item.price ?? ''
+          const orgImage = item.thumbnail ?? ''
           add(item.title ?? '', url, orgImage, orgPrice,
                 0, item.rating ?? 0, item.reviews ?? 0, key)
           }
@@ -144,7 +117,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
             if (!key) continue
             const price = item.price ?? (item.extracted_price
               ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
-            add(item.title ?? '', url, item.thumbnail || unsplashImage(query), price,
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
                 item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
           }
         })
@@ -164,7 +137,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
             const key = matchKey(url, item.source ?? '', cnEnabled)
             if (!key) continue
             const price = item.price ?? (item.extracted_price ? `$${item.extracted_price.toFixed(2)}` : '')
-            add(item.title ?? '', url, item.thumbnail || unsplashImage(query), price,
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
                 item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
           }
         })
