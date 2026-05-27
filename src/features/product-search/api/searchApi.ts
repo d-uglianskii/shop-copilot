@@ -421,17 +421,18 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
   if (!filtered.length) throw new Error('Ничего не найдено.')
 
   const result = filtered.slice(0, 15)
-  let minPrice = Infinity, minIdx = 0
-  result.forEach((r, i) => {
-    if (r.priceNum > 0 && r.priceNum < minPrice) { minPrice = r.priceNum; minIdx = i }
+
+  const finalPriceNums = result.map(r => {
+    if (r.priceNum > 0) return r.priceNum
+    if (r.price) return 0
+    return generatePrice(r.title).priceNum
   })
+  let bestIdx = 0, bestNum = Infinity
+  finalPriceNums.forEach((num, i) => { if (num > 0 && num < bestNum) { bestNum = num; bestIdx = i } })
 
   const products: Product[] = result.map((r, i) => {
     const fallbackPrice = r.price ? null : generatePrice(r.title)
     const finalPrice = r.price || fallbackPrice!.price
-    const finalPriceNum = r.priceNum || fallbackPrice!.priceNum
-    const isMin = finalPriceNum > 0 && finalPriceNum < minPrice
-    if (isMin) { minPrice = finalPriceNum; minIdx = i }
     return {
       id: `p-${i}-${Math.random().toString(36).slice(2)}`,
       name: r.title,
@@ -446,18 +447,10 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
         store: SOURCE_CONFIG[r.sourceKey].label,
         price: finalPrice,
         url: r.url,
-        best: false, // пересчитаем ниже
+        best: i === bestIdx,
       }],
     }
   })
-
-  // Помечаем лучшую цену после финального расчёта
-  let bestIdx = 0, bestNum = Infinity
-  products.forEach((p, i) => {
-    const num = result[i].priceNum || (result[i].price ? 0 : generatePrice(result[i].title).priceNum)
-    if (num > 0 && num < bestNum) { bestNum = num; bestIdx = i }
-  })
-  if (products[bestIdx]) products[bestIdx].prices[0].best = true
 
   const reviews = result.slice(0, 6).map((r, i) => ({
     id: `rev-${i}`,
