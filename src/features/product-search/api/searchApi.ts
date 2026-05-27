@@ -30,14 +30,9 @@ function extractPriceFromSnippet(snippet: string): string {
 
 // Картинка с Unsplash по ключевым словам
 function unsplashImage(query: string): string {
-  const keywords = query.toLowerCase()
-    .replace(/[^\w\s]/g, '')
-    .split(/\s+/)
-    .filter(w => w.length > 2)
-    .slice(0, 2)
-    .join(',')
-  const seed = Math.abs(query.split('').reduce((a, c) => a + c.charCodeAt(0), 0))
-  return `https://source.unsplash.com/400x300/?${encodeURIComponent(keywords)}&sig=${seed}`
+  // Используем picsum.photos с детерминированным seed по запросу
+  const seed = Math.abs(query.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 1000
+  return `https://picsum.photos/seed/${seed}/400/300`
 }
 
 
