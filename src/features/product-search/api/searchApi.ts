@@ -311,20 +311,14 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   function isValidImage(url: string): boolean {
     if (!url) return false
-    // Отсеиваем явный мусор: скриншоты, иконки, логотипы, графики, баннеры
+    // Thumbnails из органики — это всегда скриншоты страниц с gstatic/encrypted-tbn
+    // Принимаем только картинки с нормальных CDN (не Google-превью)
     const bad = [
-      /data:image/i,          // base64 инлайн
-      /logo/i,                // логотипы
-      /icon/i,                // иконки
-      /banner/i,              // баннеры
-      /chart/i,               // графики
-      /graph/i,
-      /screenshot/i,
-      /pixel\.gif/i,
-      /blank/i,
-      /placeholder/i,
-      /\.svg$/i,              // SVG — обычно иконки
-      /googleusercontent.*encrypted/i, // зашифрованные превью Google (часто скриншоты страниц)
+      /encrypted-tbn/i,           // Google organic thumbnails — скриншоты страниц
+      /gstatic\.com/i,            // Google static — тоже превью
+      /googleusercontent/i,
+      /data:image/i,
+      /\.svg(\?|$)/i,
     ]
     return !bad.some(re => re.test(url))
   }
