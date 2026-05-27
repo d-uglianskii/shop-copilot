@@ -122,11 +122,17 @@ export function ProductCard({ product }: ProductCardProps) {
 }
 
 function ImgWithFallback({ src, alt }: { src: string; alt: string }) {
-  if (!src) return null
+  // Fallback на нейтральный серый placeholder SVG
+  const placeholder = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='170' viewBox='0 0 180 170'%3E%3Crect width='180' height='170' fill='%23f3f4f6'/%3E%3Ctext x='90' y='92' font-family='sans-serif' font-size='13' fill='%239ca3af' text-anchor='middle'%3EФото%3C/text%3E%3C/svg%3E`
   return (
     <div className={styles.imgWrap}>
-      <img src={src} alt={alt} className={styles.img} loading="lazy"
-        onError={e => { const w = e.currentTarget.closest('.' + styles.imgWrap) as HTMLElement | null; if (w) w.style.display = 'none' }} />
+      <img
+        src={src || placeholder}
+        alt={alt}
+        className={styles.img}
+        loading="lazy"
+        onError={e => { e.currentTarget.src = placeholder }}
+      />
     </div>
   )
 }
