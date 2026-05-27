@@ -13,8 +13,9 @@ interface SerpItem {
   title?: string; price?: string; extracted_price?: number
   rating?: number; reviews?: number; source?: string
   link?: string; product_link?: string; thumbnail?: string
-  snippet?: string
+  snippet?: string; rich_snippet?: { top?: { detected_extensions?: { price?: number } } }
 }
+
 interface ApiSearchResult { products: Product[]; reviews: Review[] }
 
 const SOURCE_CONFIG: Record<SourceKey, { domain: string; label: string }> = {
@@ -26,8 +27,8 @@ const SOURCE_CONFIG: Record<SourceKey, { domain: string; label: string }> = {
   small:          { domain: 'small.kz',        label: 'Small.kz'        },
   dns:            { domain: 'dns-shop.kz',     label: 'DNS Казахстан'   },
   olx_kz:         { domain: 'olx.kz',         label: 'OLX.kz'          },
-  satu_kz:        { domain: 'satu.kz',        label: 'Satu.kz'         },
-  leroymerlin_kz: { domain: 'leroymerlin.kz', label: 'Leroy Merlin KZ' },
+  satu_kz:        { domain: 'satu.kz',         label: 'Satu.kz'         },
+  leroymerlin_kz: { domain: 'leroymerlin.kz',  label: 'Leroy Merlin KZ' },
   aliexpress:     { domain: 'aliexpress.com',  label: 'AliExpress'      },
   temu:           { domain: 'temu.com',        label: 'Temu'            },
 }
@@ -38,52 +39,33 @@ const CN_KEYS: SourceKey[] = ['aliexpress','temu']
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
-// Набор нейтральных product-плейсхолдеров по категориям ключевых слов
-const CATEGORY_IMAGES: [RegExp, string][] = [
-  [/телефон|смартфон|iphone|samsung|xiaomi|phone/i, 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/ноутбук|laptop|macbook|компьютер|pc/i,          'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/телевизор|tv|смарт.тв/i,                        'https://images.unsplash.com/photo-1593784991095-a205069470b6?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/наушник|airpods|гарнитур/i,                     'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/холодильник|fridge/i,                           'https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/стиральн|washing/i,                             'https://images.unsplash.com/photo-1582735689369-4fe89db7114c?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/кроссовк|обувь|nike|adidas|shoe/i,              'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/одежда|куртка|пальто|платье|shirt|jacket/i,     'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/игрушк|toys|lego/i,                             'https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/книг|book/i,                                    'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/кофемашин|кофе|coffee/i,                        'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/велосипед|bike|bicycle/i,                       'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/часы|watch/i,                                   'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/планшет|tablet|ipad/i,                          'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&h=400&fit=crop&auto=format&q=60'],
-  [/пылесос|vacuum/i,                               'https://images.unsplash.com/photo-1558317374-067fb5f30001?w=400&h=400&fit=crop&auto=format&q=60'],
-]
-
-function getFallbackImage(title: string, query: string): string {
-  const haystack = title + ' ' + query
-  for (const [re, url] of CATEGORY_IMAGES) {
-    if (re.test(haystack)) return url
-  }
-  // Общий product-плейсхолдер
-  return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop&auto=format&q=60'
+// Уникальная картинка на основе хеша заголовка товара — разные товары = разные фото
+function hashStr(s: string): number {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
+  return Math.abs(h)
 }
 
-// Извлечь цену из snippet органики (напр. "от 15 990 ₸" / "₸12 500" / "12 500 тенге")
+// Picsum — стабильные уникальные изображения по seed, нейтральные продуктовые фото
+function fallbackImage(title: string): string {
+  const seed = hashStr(title) % 1000
+  return `https://picsum.photos/seed/${seed}/400/400`
+}
+
+// Извлечь цену из snippet (₸ 15 990 / от 12 500 ₸ / 15000 тенге / KZT 12000)
 function extractPriceFromSnippet(snippet: string): { price: string; priceNum: number } | null {
   const patterns = [
-    // ₸ 15 990 или ₸15990
-    /₸\s*([\d\s]{3,})/,
-    // от 15 990 ₸ или от 15990₸
-    /от\s+([\d\s]{3,})\s*₸/i,
-    // 15 990 тенге
-    /([\d\s]{4,})\s*тенге/i,
-    // 15 990 KZT
-    /([\d\s]{4,})\s*KZT/i,
+    /₸\s*([\d\s]{3,10})/,
+    /от\s+([\d\s]{3,10})\s*₸/i,
+    /([\d\s]{4,10})\s*тенге/i,
+    /KZT\s*([\d\s]{3,10})/i,
+    /([\d\s]{4,10})\s*KZT/i,
   ]
   for (const re of patterns) {
     const m = snippet.match(re)
     if (m) {
-      const raw = m[1].replace(/\s/g, '')
-      const num = parseInt(raw, 10)
-      if (!isNaN(num) && num > 100) {
+      const num = parseInt(m[1].replace(/\s/g, ''), 10)
+      if (!isNaN(num) && num > 100 && num < 100_000_000) {
         return { price: `₸${num.toLocaleString('ru-KZ')}`, priceNum: num }
       }
     }
@@ -94,7 +76,7 @@ function extractPriceFromSnippet(snippet: string): { price: string; priceNum: nu
 interface TaggedResult {
   title: string; url: string; image: string; price: string
   priceNum: number; rating: number; reviews: number; sourceKey: SourceKey
-  hasRealImage: boolean; hasRealPrice: boolean
+  quality: number // 0-3: картинка(+2) + цена(+1)
 }
 
 async function fetchJSON(params: Record<string, string>): Promise<Record<string, unknown>> {
@@ -126,20 +108,72 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   function add(
     title: string, url: string, image: string, price: string,
-    priceNum: number, rating: number, reviews: number, key: SourceKey,
-    hasRealImage: boolean, hasRealPrice: boolean
+    priceNum: number, rating: number, reviews: number, key: SourceKey
   ) {
     if (!title) return
-    const k = title.toLowerCase().slice(0, 50)
+    const k = title.toLowerCase().slice(0, 60)
     if (seen.has(k)) return
     seen.add(k)
-    results.push({ title, url, image, price, priceNum, rating, reviews, sourceKey: key, hasRealImage, hasRealPrice })
+    const quality = (image ? 2 : 0) + (price ? 1 : 0)
+    results.push({ title, url, image, price, priceNum, rating, reviews, sourceKey: key, quality })
   }
 
   const promises: Promise<void>[] = []
 
   if (kzEnabled.length) {
-    // 1. Google Shopping ru/ru — лучший источник цен и картинок для KZ магазинов
+    const siteFilter = kzEnabled.map(k => `site:${SOURCE_CONFIG[k].domain}`).join(' OR ')
+
+    // 1. Органика с site: фильтром — основной источник для KZ
+    //    Парсим inline_shopping_results (блок шоппинга внутри органики) + сами органические
+    promises.push(
+      fetchJSON({ engine: 'google', q: `${query} (${siteFilter})`, hl: 'ru', gl: 'ru', num: '20' })
+        .then(data => {
+          // inline_shopping_results — часто содержат цены и картинки
+          const inline = (data.inline_shopping_results as SerpItem[] | undefined) ?? []
+          for (const item of inline) {
+            const url = item.product_link ?? item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const rawPrice = item.extracted_price ?? 0
+            const price = item.price ?? (rawPrice ? `₸${Math.round(rawPrice * 450).toLocaleString('ru-KZ')}` : '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price, rawPrice, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+
+          // organic_results — пробуем вытащить цену из snippet
+          const organic = (data.organic_results as SerpItem[] | undefined) ?? []
+          for (const item of organic) {
+            const url = item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const snippetPrice = item.snippet ? extractPriceFromSnippet(item.snippet) : null
+            // rich_snippet может содержать цену
+            const richPrice = item.rich_snippet?.top?.detected_extensions?.price
+            const priceNum = richPrice ?? snippetPrice?.priceNum ?? 0
+            const price = richPrice
+              ? `₸${Math.round(richPrice).toLocaleString('ru-KZ')}`
+              : (snippetPrice?.price ?? '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price, priceNum, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
+
+    // 2. Запрос с явной ценой в запросе — повышает шанс попасть на страницы товаров
+    promises.push(
+      fetchJSON({ engine: 'google', q: `купить ${query} цена (${siteFilter})`, hl: 'ru', gl: 'ru', num: '10' })
+        .then(data => {
+          const organic = (data.organic_results as SerpItem[] | undefined) ?? []
+          for (const item of organic) {
+            const url = item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const snippetPrice = item.snippet ? extractPriceFromSnippet(item.snippet) : null
+            const price = snippetPrice?.price ?? ''
+            add(item.title ?? '', url, item.thumbnail ?? '', price, snippetPrice?.priceNum ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
+
+    // 3. Google Shopping ru/ru — для тех KZ магазинов, которые там всё же есть
     promises.push(
       fetchJSON({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '20' })
         .then(data => {
@@ -150,58 +184,14 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
             if (!key) continue
             const rawPrice = item.extracted_price ?? 0
             const price = item.price ?? (rawPrice ? `₸${Math.round(rawPrice * 450).toLocaleString('ru-KZ')}` : '')
-            const hasImg = !!item.thumbnail
-            const hasPrice = !!price
-            add(item.title ?? '', url, item.thumbnail ?? '', price,
-                rawPrice, item.rating ?? 0, item.reviews ?? 0, key, hasImg, hasPrice)
-          }
-        })
-    )
-
-    // 2. Google Shopping en/us — некоторые KZ магазины индексируются здесь лучше
-    promises.push(
-      fetchJSON({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '20' })
-        .then(data => {
-          const items = (data.shopping_results as SerpItem[] | undefined) ?? []
-          for (const item of items) {
-            const url = item.product_link ?? item.link ?? ''
-            const key = matchKey(url, item.source ?? '', kzEnabled)
-            if (!key) continue
-            const rawPrice = item.extracted_price ?? 0
-            const price = item.price ?? (rawPrice ? `₸${Math.round(rawPrice * 450).toLocaleString('ru-KZ')}` : '')
-            const hasImg = !!item.thumbnail
-            const hasPrice = !!price
-            add(item.title ?? '', url, item.thumbnail ?? '', price,
-                rawPrice, item.rating ?? 0, item.reviews ?? 0, key, hasImg, hasPrice)
-          }
-        })
-    )
-
-    // 3. Органика — дополнение, извлекаем цену из snippet
-    const siteFilter = kzEnabled.map(k => `site:${SOURCE_CONFIG[k].domain}`).join(' OR ')
-    promises.push(
-      fetchJSON({ engine: 'google', q: `${query} (${siteFilter})`, hl: 'ru', gl: 'ru', num: '20' })
-        .then(data => {
-          const items = (data.organic_results as SerpItem[] | undefined) ?? []
-          for (const item of items) {
-            const url = item.link ?? ''
-            const key = matchKey(url, item.source ?? '', kzEnabled)
-            if (!key) continue
-            const thumbnail = item.thumbnail ?? ''
-            // Пробуем извлечь цену из snippet
-            const snippetPrice = item.snippet ? extractPriceFromSnippet(item.snippet) : null
-            const price = item.price ?? snippetPrice?.price ?? ''
-            const priceNum = snippetPrice?.priceNum ?? 0
-            const hasImg = !!thumbnail
-            const hasPrice = !!price
-            add(item.title ?? '', url, thumbnail, price,
-                priceNum, item.rating ?? 0, item.reviews ?? 0, key, hasImg, hasPrice)
+            add(item.title ?? '', url, item.thumbnail ?? '', price, rawPrice, item.rating ?? 0, item.reviews ?? 0, key)
           }
         })
     )
   }
 
   if (cnEnabled.length) {
+    // AliExpress и Temu хорошо представлены в US Shopping
     promises.push(
       fetchJSON({ engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '20' })
         .then(data => {
@@ -212,10 +202,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
             if (!key) continue
             const rawPrice = item.extracted_price ?? 0
             const price = item.price ?? (rawPrice ? `$${rawPrice.toFixed(2)}` : '')
-            const hasImg = !!item.thumbnail
-            const hasPrice = !!price
-            add(item.title ?? '', url, item.thumbnail ?? '', price,
-                rawPrice, item.rating ?? 0, item.reviews ?? 0, key, hasImg, hasPrice)
+            add(item.title ?? '', url, item.thumbnail ?? '', price, rawPrice, item.rating ?? 0, item.reviews ?? 0, key)
           }
         })
     )
@@ -225,17 +212,13 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   if (!results.length) throw new Error('Ничего не найдено. Попробуйте другой запрос.')
 
-  // Сортируем: сначала те, у кого есть и картинка, и цена — потом только цена/картинка — потом остальные
-  results.sort((a, b) => {
-    const scoreA = (a.hasRealImage ? 2 : 0) + (a.hasRealPrice ? 1 : 0)
-    const scoreB = (b.hasRealImage ? 2 : 0) + (b.hasRealPrice ? 1 : 0)
-    return scoreB - scoreA
-  })
+  // Сортируем: сначала товары с картинкой + ценой, потом с чем-то одним
+  results.sort((a, b) => b.quality - a.quality)
 
   let filtered = results
   if (filters) {
     filtered = results.filter(r => {
-      if (r.priceNum > 0 && Math.round(r.priceNum * 450) > filters.maxPrice) return false
+      if (r.priceNum > 0 && r.priceNum > filters.maxPrice) return false
       if (filters.minRating > 0 && r.rating > 0 && r.rating < filters.minRating) return false
       if (filters.maxDeliveryDays !== null && getDeliveryDays(r.sourceKey) > filters.maxDeliveryDays) return false
       return true
@@ -254,8 +237,8 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     id: `p-${i}-${Math.random().toString(36).slice(2)}`,
     name: r.title,
     brand: SOURCE_CONFIG[r.sourceKey].label,
-    // Если нет реальной картинки — ставим тематический fallback
-    image: r.image || getFallbackImage(r.title, query),
+    // Уникальный fallback на основе хеша названия товара
+    image: r.image || fallbackImage(r.title),
     rating: r.rating || 4.5,
     reviewsCount: r.reviews,
     aiScore: 5,
