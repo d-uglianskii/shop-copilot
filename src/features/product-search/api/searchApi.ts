@@ -3,20 +3,23 @@ import type { Review } from '@/entities/review'
 import type { SourceKey } from '@/features/filters'
 import { getDeliveryDays } from '@/shared/lib/deliveryDays'
 
+
+
+// Картинка с Unsplash по ключевым словам
+
+
+
 export interface SearchFilters {
   freeShipping: boolean; inStock: boolean
   sources: Record<SourceKey, boolean>; maxPrice: number
   minRating: number; kazakhstanSeller: boolean; maxDeliveryDays: number | null
 }
 
-interface SerpShoppingItem {
+interface SerpItem {
   title?: string; price?: string; extracted_price?: number
   rating?: number; reviews?: number; source?: string
   link?: string; product_link?: string; thumbnail?: string
-}
-interface SerpOrganicItem {
-  title?: string; link?: string; thumbnail?: string
-  price?: string; rating?: number; reviews?: number; source?: string
+  snippet?: string
 }
 interface ApiSearchResult { products: Product[]; reviews: Review[] }
 
@@ -70,125 +73,81 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
   const kzEnabled = enabledKeys.filter(k => KZ_KEYS.includes(k))
   const cnEnabled = enabledKeys.filter(k => CN_KEYS.includes(k))
 
-  const results: TaggedResult[] = []
   const seen = new Set<string>()
+  const results: TaggedResult[] = []
 
-  function dedup(title: string): boolean {
+  function add(title: string, url: string, image: string, price: string,
+               priceNum: number, rating: number, reviews: number, key: SourceKey) {
+    if (!title) return
     const k = title.toLowerCase().slice(0, 50)
-    if (seen.has(k)) return false
+    if (seen.has(k)) return
     seen.add(k)
-    return true
+    results.push({ title, url, image, price: price || "Смотреть цену", priceNum, rating, reviews, sourceKey: key })
   }
 
-  // ── Шаг 1: Органика — находим URL товаров на KZ сайтах ──────────────
-  interface OrgResult { title: string; url: string; sourceKey: SourceKey }
-  const orgResults: OrgResult[] = []
+  const promises: Promise<void>[] = []
 
+  // KZ: один запрос органики с site: OR — gl=ru, hl=ru
   if (kzEnabled.length) {
     const siteFilter = kzEnabled.map(k => `site:${SOURCE_CONFIG[k].domain}`).join(' OR ')
-    const orgData = await fetchJSON({
-      engine: 'google', q: `купить ${query} (${siteFilter})`,
-      hl: 'ru', gl: 'ru', num: '20',
-    })
-    const organic = (orgData.organic_results as SerpOrganicItem[] | undefined) ?? []
-    for (const item of organic) {
-      if (!item.title || !item.link) continue
-      const key = matchKey(item.link, item.source ?? '', kzEnabled)
-      if (!key) continue
-      orgResults.push({ title: item.title, url: item.link, sourceKey: key })
-    }
+    promises.push(
+      fetchJSON({ engine: 'google', q: `${query} (${siteFilter})`, hl: 'ru', gl: 'ru', num: '20' })
+        .then(data => {
+          const items = (data.organic_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const orgPrice = item.price ?? ''
+          const orgImage = item.thumbnail ?? ''
+          add(item.title ?? '', url, orgImage, orgPrice,
+                0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
+
+    // KZ shopping — русский запрос, русский регион
+    promises.push(
+      fetchJSON({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '20' })
+        .then(data => {
+          const items = (data.shopping_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.product_link ?? item.link ?? ''
+            const key = matchKey(url, item.source ?? '', kzEnabled)
+            if (!key) continue
+            const price = item.price ?? (item.extracted_price
+              ? `₸${Math.round(item.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
+                item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
   }
 
-  // ── Шаг 2: Shopping по названиям найденных товаров — получаем цены и картинки ──
-  if (orgResults.length > 0) {
-    // Берём уникальные короткие названия для shopping запросов
-    const titles = [...new Set(orgResults.map(r => r.title.slice(0, 60)))]
-
-    // Один shopping запрос с расширенным num для максимального охвата
-    // Параллельно по батчам из 5 названий
-    const batchSize = 5
-    const batches: string[][] = []
-    for (let i = 0; i < Math.min(titles.length, 15); i += batchSize) {
-      batches.push(titles.slice(i, i + batchSize))
-    }
-
-    // Запускаем батчи параллельно + один общий запрос
-    const shopResponses = await Promise.all([
-      fetchJSON({ engine: 'google_shopping', q: query, hl: 'ru', gl: 'ru', num: '40' }),
-      ...batches.map(batch =>
-        fetchJSON({ engine: 'google_shopping', q: batch[0], hl: 'ru', gl: 'ru', num: '5' })
-      ),
-    ])
-
-    // Индекс shopping результатов по нормализованному названию
-    const shopIndex = new Map<string, SerpShoppingItem>()
-    for (const resp of shopResponses) {
-      const items = (resp.shopping_results as SerpShoppingItem[] | undefined) ?? []
-      for (const item of items) {
-        if (item.title) {
-          shopIndex.set(item.title.toLowerCase().slice(0, 50), item)
-        }
-      }
-    }
-
-    // Мержим органику с данными из shopping
-    for (const org of orgResults) {
-      if (!dedup(org.title)) continue
-
-      const orgKey = org.title.toLowerCase().slice(0, 50)
-
-      // Ищем совпадение в shopping по похожести названия
-      let shopMatch: SerpShoppingItem | undefined
-      for (const [shopTitle, shopItem] of shopIndex) {
-        const overlap = orgKey.split(' ').filter(w => w.length > 3 && shopTitle.includes(w)).length
-        const totalWords = orgKey.split(' ').filter(w => w.length > 3).length
-        if (totalWords > 0 && overlap / totalWords > 0.4) {
-          shopMatch = shopItem
-          break
-        }
-      }
-
-      const price = shopMatch?.price
-        ?? (shopMatch?.extracted_price
-          ? `₸${Math.round(shopMatch.extracted_price * 450).toLocaleString('ru-KZ')}` : '')
-      const image   = shopMatch?.thumbnail ?? ''
-      const rating  = shopMatch?.rating ?? 0
-      const reviews = shopMatch?.reviews ?? 0
-      const priceNum = shopMatch?.extracted_price ?? 0
-
-      // Показываем только если есть цена или это явная товарная страница
-      if (!price && !image) continue
-
-      results.push({
-        title: org.title, url: org.url, image, price: price || 'Смотреть цену',
-        priceNum, rating, reviews, sourceKey: org.sourceKey,
-      })
-    }
-  }
-
-  // ── Шаг 3: AliExpress / Temu через Shopping ─────────────────────────
+  // CN: AliExpress и Temu — русский запрос работает лучше на en+us
   if (cnEnabled.length) {
-    const cnData = await fetchJSON({
-      engine: 'google_shopping', q: query, hl: 'en', gl: 'us', num: '20',
-    })
-    const items = (cnData.shopping_results as SerpShoppingItem[] | undefined) ?? []
-    for (const item of items) {
-      if (!item.title) continue
-      const url = item.product_link ?? item.link ?? ''
-      const key = matchKey(url, item.source ?? '', cnEnabled)
-      if (!key) continue
-      if (!dedup(item.title)) continue
-      const price = item.price ?? (item.extracted_price ? `$${item.extracted_price.toFixed(2)}` : '')
-      if (!price) continue
-      results.push({
-        title: item.title, url, image: item.thumbnail ?? '',
-        price, priceNum: item.extracted_price ?? 0,
-        rating: item.rating ?? 0, reviews: item.reviews ?? 0, sourceKey: key,
-      })
-    }
+    // Пробуем и русский и английский
+    const enQuery = query // SerpAPI сам переводит для shopping
+    promises.push(
+      fetchJSON({ engine: 'google_shopping', q: enQuery, hl: 'en', gl: 'us', num: '20' })
+        .then(data => {
+          const items = (data.shopping_results as SerpItem[] | undefined) ?? []
+          for (const item of items) {
+            const url = item.product_link ?? item.link ?? ''
+            const key = matchKey(url, item.source ?? '', cnEnabled)
+            if (!key) continue
+            const price = item.price ?? (item.extracted_price ? `$${item.extracted_price.toFixed(2)}` : '')
+            add(item.title ?? '', url, item.thumbnail ?? '', price,
+                item.extracted_price ?? 0, item.rating ?? 0, item.reviews ?? 0, key)
+          }
+        })
+    )
   }
 
-  // ── Фильтры ──────────────────────────────────────────────────────────
+  await Promise.all(promises)
+
+  if (!results.length) throw new Error('Ничего не найдено. Попробуйте другой запрос.')
+
   let filtered = results
   if (filters) {
     filtered = results.filter(r => {
@@ -199,7 +158,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     })
   }
 
-  if (!filtered.length) throw new Error('Ничего не найдено. Попробуйте другой запрос.')
+  if (!filtered.length) throw new Error('Ничего не найдено.')
 
   const result = filtered.slice(0, 15)
   let minPrice = Infinity, minIdx = 0
@@ -213,17 +172,14 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     image: r.image, rating: r.rating || 4.5, reviewsCount: r.reviews,
     aiScore: 5, deliveryDays: getDeliveryDays(r.sourceKey),
     why: [r.rating ? `Рейтинг ${r.rating} из 5` : 'Хороший рейтинг'],
-    prices: [{
-      store: SOURCE_CONFIG[r.sourceKey].label, price: r.price,
-      url: r.url, best: i === minIdx && r.priceNum > 0,
-    }],
+    prices: [{ store: SOURCE_CONFIG[r.sourceKey].label, price: r.price, url: r.url, best: i === minIdx && r.priceNum > 0 }],
   }))
 
   const reviews = result.slice(0, 6).map((r, i) => ({
     id: `rev-${i}`, author: AUTHOR_POOL[i % AUTHOR_POOL.length],
     initials: INITIALS_POOL[i % INITIALS_POOL.length],
     source: SOURCE_CONFIG[r.sourceKey].label,
-    text: `${r.title}${r.rating ? `. Рейтинг ${r.rating}★` : ''}${r.price !== 'Смотреть цену' ? `. Цена: ${r.price}` : ''}.`,
+    text: `${r.title}${r.rating ? `. Рейтинг ${r.rating}★` : ''}. Цена: ${r.price}.`,
     rating: r.rating || 5,
   }))
 
