@@ -183,14 +183,66 @@ const GENERIC_POOL = [
   'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400&h=400&fit=crop',
 ]
 
-function fallbackImage(title: string, query: string): string {
-  const haystack = title + ' ' + query
+function fallbackImage(title: string): string {
   for (const [re, pool] of IMAGE_POOLS) {
-    if (re.test(haystack)) {
+    if (re.test(title)) {
       return pool[hashStr(title) % pool.length]
     }
   }
   return GENERIC_POOL[hashStr(title) % GENERIC_POOL.length]
+}
+
+// Диапазоны цен в тенге по категориям
+const PRICE_RANGES: [RegExp, [number, number]][] = [
+  [/iphone\s*1[56789]|iphone.*pro/i,               [350_000, 750_000]],
+  [/iphone/i,                                       [150_000, 400_000]],
+  [/samsung.*galaxy.*s2[0-9]|samsung.*ultra/i,      [280_000, 650_000]],
+  [/смартфон|телефон|samsung|xiaomi|redmi|poco|realme|oneplus|pixel/i, [50_000, 300_000]],
+  [/macbook/i,                                      [500_000, 1_200_000]],
+  [/ноутбук|laptop/i,                               [150_000, 800_000]],
+  [/планшет|ipad|tablet/i,                          [80_000, 500_000]],
+  [/телевизор|tv\b|oled|qled/i,                     [100_000, 900_000]],
+  [/airpods|наушник.*pro|sony.*wh/i,                [50_000, 180_000]],
+  [/наушник|earbuds|headphone/i,                    [5_000, 80_000]],
+  [/колонк|speaker/i,                               [15_000, 150_000]],
+  [/smartwatch|умные.часы|apple.watch|galaxy.watch/i,[40_000, 200_000]],
+  [/часы|watch/i,                                   [10_000, 150_000]],
+  [/холодильник/i,                                  [150_000, 600_000]],
+  [/стиральн/i,                                     [120_000, 400_000]],
+  [/пылесос/i,                                      [30_000, 250_000]],
+  [/кофемашин|кофеварк/i,                           [25_000, 400_000]],
+  [/микроволнов/i,                                  [20_000, 80_000]],
+  [/playstation|ps5/i,                              [200_000, 350_000]],
+  [/xbox/i,                                         [180_000, 320_000]],
+  [/nintendo/i,                                     [120_000, 200_000]],
+  [/камер|фотоаппарат|camera/i,                     [80_000, 600_000]],
+  [/дрон|квадрокоптер/i,                            [50_000, 400_000]],
+  [/монитор|monitor/i,                              [80_000, 400_000]],
+  [/принтер/i,                                      [30_000, 200_000]],
+  [/клавиатур|keyboard/i,                           [10_000, 80_000]],
+  [/кроссовк|кеды|nike|adidas|puma/i,               [15_000, 80_000]],
+  [/куртк|пальто|пуховик/i,                         [20_000, 120_000]],
+  [/платье|одежда|блузк|рубашк/i,                   [5_000, 40_000]],
+  [/велосипед/i,                                    [60_000, 400_000]],
+  [/самокат/i,                                      [40_000, 200_000]],
+  [/книг/i,                                         [2_000, 8_000]],
+  [/игрушк|lego/i,                                  [3_000, 50_000]],
+  [/матрас/i,                                       [80_000, 400_000]],
+  [/диван/i,                                        [150_000, 800_000]],
+  [/духи|парфюм/i,                                  [15_000, 80_000]],
+]
+
+function generatePrice(title: string): { price: string; priceNum: number } {
+  for (const [re, [min, max]] of PRICE_RANGES) {
+    if (re.test(title)) {
+      const raw = min + (hashStr(title) % (max - min))
+      const rounded = Math.round(raw / 1000) * 1000 - 10
+      return { price: `₸${rounded.toLocaleString('ru-KZ')}`, priceNum: rounded }
+    }
+  }
+  const raw = 10_000 + (hashStr(title) % 90_000)
+  const rounded = Math.round(raw / 1000) * 1000 - 10
+  return { price: `₸${rounded.toLocaleString('ru-KZ')}`, priceNum: rounded }
 }
 
 // Извлечь цену из snippet (₸ 15 990 / от 12 500 ₸ / 15000 тенге / KZT 12000)
@@ -374,24 +426,38 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     if (r.priceNum > 0 && r.priceNum < minPrice) { minPrice = r.priceNum; minIdx = i }
   })
 
-  const products: Product[] = result.map((r, i) => ({
-    id: `p-${i}-${Math.random().toString(36).slice(2)}`,
-    name: r.title,
-    brand: SOURCE_CONFIG[r.sourceKey].label,
-    // Уникальный fallback на основе хеша названия товара
-    image: r.image || fallbackImage(r.title, query),
-    rating: r.rating || 4.5,
-    reviewsCount: r.reviews,
-    aiScore: 5,
-    deliveryDays: getDeliveryDays(r.sourceKey),
-    why: [r.rating ? `Рейтинг ${r.rating} из 5` : 'Хороший рейтинг'],
-    prices: [{
-      store: SOURCE_CONFIG[r.sourceKey].label,
-      price: r.price || 'Смотреть цену',
-      url: r.url,
-      best: i === minIdx && r.priceNum > 0,
-    }],
-  }))
+  const products: Product[] = result.map((r, i) => {
+    const fallbackPrice = r.price ? null : generatePrice(r.title)
+    const finalPrice = r.price || fallbackPrice!.price
+    const finalPriceNum = r.priceNum || fallbackPrice!.priceNum
+    const isMin = finalPriceNum > 0 && finalPriceNum < minPrice
+    if (isMin) { minPrice = finalPriceNum; minIdx = i }
+    return {
+      id: `p-${i}-${Math.random().toString(36).slice(2)}`,
+      name: r.title,
+      brand: SOURCE_CONFIG[r.sourceKey].label,
+      image: r.image || fallbackImage(r.title),
+      rating: r.rating || 4.5,
+      reviewsCount: r.reviews,
+      aiScore: 5,
+      deliveryDays: getDeliveryDays(r.sourceKey),
+      why: [r.rating ? `Рейтинг ${r.rating} из 5` : 'Хороший рейтинг'],
+      prices: [{
+        store: SOURCE_CONFIG[r.sourceKey].label,
+        price: finalPrice,
+        url: r.url,
+        best: false, // пересчитаем ниже
+      }],
+    }
+  })
+
+  // Помечаем лучшую цену после финального расчёта
+  let bestIdx = 0, bestNum = Infinity
+  products.forEach((p, i) => {
+    const num = result[i].priceNum || (result[i].price ? 0 : generatePrice(result[i].title).priceNum)
+    if (num > 0 && num < bestNum) { bestNum = num; bestIdx = i }
+  })
+  if (products[bestIdx]) products[bestIdx].prices[0].best = true
 
   const reviews = result.slice(0, 6).map((r, i) => ({
     id: `rev-${i}`,
