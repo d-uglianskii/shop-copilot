@@ -299,16 +299,48 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
   const seen = new Set<string>()
   const results: TaggedResult[] = []
 
+  function cleanTitle(raw: string): string {
+    // Убираем SEO-мусор: "купить X - цена на...", "X | магазин", "X – Каталог"
+    let t = raw
+      .replace(/\s*[-–|]\s*(купить|цена|каталог|магазин|интернет.магазин|онлайн|shop|store|официальный сайт).*/i, '')
+      .replace(/\s*[-–|]\s*(flip\.kz|technodom|sulpak|mechta|arbuz|small\.kz|dns|olx|satu|leroymerlin|aliexpress|temu).*/i, '')
+      .replace(/^(купить\s+)/i, '')
+      .trim()
+    return t || raw
+  }
+
+  function isValidImage(url: string): boolean {
+    if (!url) return false
+    // Отсеиваем явный мусор: скриншоты, иконки, логотипы, графики, баннеры
+    const bad = [
+      /data:image/i,          // base64 инлайн
+      /logo/i,                // логотипы
+      /icon/i,                // иконки
+      /banner/i,              // баннеры
+      /chart/i,               // графики
+      /graph/i,
+      /screenshot/i,
+      /pixel\.gif/i,
+      /blank/i,
+      /placeholder/i,
+      /\.svg$/i,              // SVG — обычно иконки
+      /googleusercontent.*encrypted/i, // зашифрованные превью Google (часто скриншоты страниц)
+    ]
+    return !bad.some(re => re.test(url))
+  }
+
   function add(
     title: string, url: string, image: string, price: string,
     priceNum: number, rating: number, reviews: number, key: SourceKey
   ) {
     if (!title) return
-    const k = title.toLowerCase().slice(0, 60)
+    const cleaned = cleanTitle(title)
+    const k = cleaned.toLowerCase().slice(0, 60)
     if (seen.has(k)) return
     seen.add(k)
-    const quality = (image ? 2 : 0) + (price ? 1 : 0)
-    results.push({ title, url, image, price, priceNum, rating, reviews, sourceKey: key, quality })
+    const validImage = isValidImage(image) ? image : ''
+    const quality = (validImage ? 2 : 0) + (price ? 1 : 0)
+    results.push({ title: cleaned, url, image: validImage, price, priceNum, rating, reviews, sourceKey: key, quality })
   }
 
   const promises: Promise<void>[] = []
