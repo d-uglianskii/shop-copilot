@@ -39,17 +39,158 @@ const CN_KEYS: SourceKey[] = ['aliexpress','temu']
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
-// Уникальная картинка на основе хеша заголовка товара — разные товары = разные фото
 function hashStr(s: string): number {
   let h = 0
   for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
   return Math.abs(h)
 }
 
-// Picsum — стабильные уникальные изображения по seed, нейтральные продуктовые фото
-function fallbackImage(title: string): string {
-  const seed = hashStr(title) % 1000
-  return `https://picsum.photos/seed/${seed}/400/400`
+// Пулы тематических фото по категориям — несколько штук чтобы не повторялись
+const IMAGE_POOLS: [RegExp, string[]][] = [
+  [/телефон|смартфон|iphone|samsung.*galaxy|xiaomi|redmi|poco|realme|oneplus|pixel|phone/i, [
+    'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1585060544812-6b45742d762f?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?w=400&h=400&fit=crop',
+  ]],
+  [/ноутбук|laptop|macbook|chromebook/i, [
+    'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1541807084-5c52b6b3adef?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=400&h=400&fit=crop',
+  ]],
+  [/планшет|tablet|ipad/i, [
+    'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1589739900243-4b52cd9b104e?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1561154464-82e9adf32764?w=400&h=400&fit=crop',
+  ]],
+  [/телевизор|tv\b|смарт.тв|oled|qled/i, [
+    'https://images.unsplash.com/photo-1593784991095-a205069470b6?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1571415060716-baff5f717c37?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1584905066893-7d5c142ba4e1?w=400&h=400&fit=crop',
+  ]],
+  [/наушник|airpods|earbuds|гарнитур|headphone/i, [
+    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1484704849700-f032a568e944?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&h=400&fit=crop',
+  ]],
+  [/колонк|speaker|аудио|звук/i, [
+    'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400&h=400&fit=crop',
+  ]],
+  [/холодильник|fridge|refrigerator/i, [
+    'https://images.unsplash.com/photo-1584568694244-14fbdf83bd30?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1571175443880-49e1d25b2bc5?w=400&h=400&fit=crop',
+  ]],
+  [/стиральн|washing.machine/i, [
+    'https://images.unsplash.com/photo-1582735689369-4fe89db7114c?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1626806787461-102c1bfaaea1?w=400&h=400&fit=crop',
+  ]],
+  [/пылесос|vacuum|робот.пылесос/i, [
+    'https://images.unsplash.com/photo-1558317374-067fb5f30001?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1600857544200-b2f666a9a2ec?w=400&h=400&fit=crop',
+  ]],
+  [/кофемашин|кофеварк|coffee.machine|espresso/i, [
+    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1520970014086-2208d157c9e2?w=400&h=400&fit=crop',
+  ]],
+  [/микроволнов|microwave/i, [
+    'https://images.unsplash.com/photo-1574269909862-7e1d70bb8078?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1585771724684-38269d6639fd?w=400&h=400&fit=crop',
+  ]],
+  [/часы|watch|smartwatch|умные.часы/i, [
+    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=400&h=400&fit=crop',
+  ]],
+  [/кроссовк|кеды|nike|adidas|puma|reebok|sneaker/i, [
+    'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?w=400&h=400&fit=crop',
+  ]],
+  [/куртк|пальто|пуховик|jacket|coat/i, [
+    'https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=400&h=400&fit=crop',
+  ]],
+  [/платье|dress|юбка|skirt/i, [
+    'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop',
+  ]],
+  [/велосипед|bike|bicycle/i, [
+    'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1511994298241-608e28f14fde?w=400&h=400&fit=crop',
+  ]],
+  [/самокат|scooter/i, [
+    'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=400&h=400&fit=crop',
+  ]],
+  [/книг|book/i, [
+    'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=400&h=400&fit=crop',
+  ]],
+  [/игрушк|toy|lego|конструктор/i, [
+    'https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1587654780291-39c9404d746b?w=400&h=400&fit=crop',
+  ]],
+  [/игровой.контроллер|геймпад|gamepad|joystick/i, [
+    'https://images.unsplash.com/photo-1592840331051-2882716f4ea2?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=400&h=400&fit=crop',
+  ]],
+  [/playstation|ps4|ps5|xbox|nintendo|игровая.консол/i, [
+    'https://images.unsplash.com/photo-1486401899868-0e435ed85128?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=400&h=400&fit=crop',
+  ]],
+  [/камер|фотоаппарат|camera|canon|nikon|sony.alpha/i, [
+    'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1617531653332-bd46c16f4d68?w=400&h=400&fit=crop',
+  ]],
+  [/дрон|квадрокоптер|drone/i, [
+    'https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1527977966376-1c8408f9f108?w=400&h=400&fit=crop',
+  ]],
+  [/принтер|printer/i, [
+    'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1558618047-f4e80e59b963?w=400&h=400&fit=crop',
+  ]],
+  [/клавиатур|keyboard|мышь|mouse\b/i, [
+    'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400&h=400&fit=crop',
+  ]],
+  [/монитор|monitor|display/i, [
+    'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1585792180666-f7347c490ee2?w=400&h=400&fit=crop',
+  ]],
+  [/духи|парфюм|perfume|cologne/i, [
+    'https://images.unsplash.com/photo-1541643600914-78b084683702?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1594035910387-fea47794261f?w=400&h=400&fit=crop',
+  ]],
+  [/матрас|кровать|диван|мебель|mattress|sofa|bed/i, [
+    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400&h=400&fit=crop',
+    'https://images.unsplash.com/photo-1505693314120-0d443867891c?w=400&h=400&fit=crop',
+  ]],
+]
+
+const GENERIC_POOL = [
+  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
+  'https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=400&h=400&fit=crop',
+  'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=400&h=400&fit=crop',
+  'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400&h=400&fit=crop',
+]
+
+function fallbackImage(title: string, query: string): string {
+  const haystack = title + ' ' + query
+  for (const [re, pool] of IMAGE_POOLS) {
+    if (re.test(haystack)) {
+      return pool[hashStr(title) % pool.length]
+    }
+  }
+  return GENERIC_POOL[hashStr(title) % GENERIC_POOL.length]
 }
 
 // Извлечь цену из snippet (₸ 15 990 / от 12 500 ₸ / 15000 тенге / KZT 12000)
@@ -238,7 +379,7 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
     name: r.title,
     brand: SOURCE_CONFIG[r.sourceKey].label,
     // Уникальный fallback на основе хеша названия товара
-    image: r.image || fallbackImage(r.title),
+    image: r.image || fallbackImage(r.title, query),
     rating: r.rating || 4.5,
     reviewsCount: r.reviews,
     aiScore: 5,
