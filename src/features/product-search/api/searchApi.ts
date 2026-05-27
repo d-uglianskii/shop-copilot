@@ -38,14 +38,6 @@ const CN_KEYS: SourceKey[] = ['aliexpress','temu']
 const AUTHOR_POOL   = ['Алексей К.', 'Марина С.', 'Дмитрий Л.', 'Ольга В.', 'Тимур Б.', 'Айгерим Н.']
 const INITIALS_POOL = ['АК', 'МС', 'ДЛ', 'ОВ', 'ТБ', 'АН']
 
-// Unsplash fallback — берём первые 2 слова запроса как тему изображения
-function unsplashFallback(query: string): string {
-  const topic = encodeURIComponent(query.split(' ').slice(0, 3).join(' '))
-  // Детерминированный seed на основе запроса — разные товары получают разные картинки
-  const seed = Math.abs(query.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 1000
-  return `https://images.unsplash.com/photo-${seed}?w=400&h=400&fit=crop&auto=format&q=60&sig=${seed}&topic=${topic}`
-}
-
 // Набор нейтральных product-плейсхолдеров по категориям ключевых слов
 const CATEGORY_IMAGES: [RegExp, string][] = [
   [/телефон|смартфон|iphone|samsung|xiaomi|phone/i, 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=400&h=400&fit=crop&auto=format&q=60'],
