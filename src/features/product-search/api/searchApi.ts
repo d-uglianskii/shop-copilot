@@ -72,11 +72,11 @@ export async function searchProductsApi(query: string, filters?: SearchFilters):
 
   function add(title: string, url: string, image: string, price: string,
                priceNum: number, rating: number, reviews: number, key: SourceKey) {
-    if (!title || !price) return
+    if (!title) return
     const k = title.toLowerCase().slice(0, 50)
     if (seen.has(k)) return
     seen.add(k)
-    results.push({ title, url, image, price, priceNum, rating, reviews, sourceKey: key })
+    results.push({ title, url, image, price: price || "Смотреть цену", priceNum, rating, reviews, sourceKey: key })
   }
 
   const promises: Promise<void>[] = []
